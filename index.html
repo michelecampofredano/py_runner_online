@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <title>Python Raw Runner</title>
+    <link rel="stylesheet" href="https://pyscript.net">
+    <script type="module" src="https://pyscript.net"></script>
+    <style>
+        body { font-family: monospace; background: #1e1e1e; color: #d4d4d4; padding: 20px; }
+        #output { white-space: pre-wrap; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+    <div id="output">Caricamento ambiente Python...</div>
+
+    <script type="py">
+        import sys, io, urllib.request
+        from js import window, XMLHttpRequest
+        from pyscript import display
+
+        # 1. PATCH PER URLLIB: Permette agli script esterni di usare urlopen() con HTTPS nel browser
+        class BrowserResponse:
+            def __init__(self, text):
+                self._bytes = text.encode('utf-8')
+            def read(self):
+                return self._bytes
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                pass
+
+        def custom_urlopen(url, *args, **kwargs):
+            url_str = url.full_url if hasattr(url, 'full_url') else str(url)
+            xhr = XMLHttpRequest.new()
+            xhr.open("GET", url_str, False) # Richiesta sincrona per compatibilità con urllib
+            xhr.send(None)
+            if xhr.status == 200:
+                return BrowserResponse(xhr.responseText)
+            raise Exception(f"Errore HTTP {xhr.status} nel caricamento di {url_str}")
+
+        urllib.request.urlopen = custom_urlopen
+
+        # 2. LEGGE IL LINK RAW DALL'URL DELLA PAGINA (?script=...)
+        params = window.URLSearchParams.new(window.location.search)
+        raw_url = params.get("script")
+
+        # URL di default se non viene passato alcun parametro
+        if not raw_url:
+            raw_url = "https://githubusercontent.com"
+
+        # 3. SCARICA ED ESEGUE IL CODICE PYTHON ESTERNO
+        output_buffer = io.StringIO()
+        sys.stdout = output_buffer # Cattura tutti i print() dello script
+
+        try:
+            codice_esterno = custom_urlopen(raw_url).read().decode('utf-8')
+            exec(codice_esterno, {"__name__": "__main__"})
+            display(output_buffer.getvalue(), target="output", append=False)
+        except Exception as e:
+            display(f"Errore durante l'esecuzione:\n{e}\n\nOutput parziale:\n{output_buffer.getvalue()}", target="output", append=False)
+    </script>
+
+</body>
+</html>
