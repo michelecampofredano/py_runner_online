@@ -2,82 +2,201 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <title>Python Raw Runner</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Raw Runner & Console</title>
     <link rel="stylesheet" href="https://pyscript.net">
     <script type="module" src="https://pyscript.net"></script>
     <style>
-        body { font-family: monospace; background: #1e1e1e; color: #d4d4d4; padding: 20px; }
-        #output { white-space: pre-wrap; line-height: 1.5; }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #121212;
+            color: #e0e0e0;
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #1e1e1e;
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin-bottom: 12px;
+            border: 1px solid #333;
+        }
+        .title { font-weight: bold; font-size: 15px; color: #61dafb; }
+        .controls { display: flex; gap: 10px; }
+        button {
+            background: #28a745;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        button:hover { background: #218838; }
+        button:disabled { background: #555; cursor: not-allowed; }
+        button.secondary { background: #444; }
+        button.secondary:hover { background: #555; }
+        .workspace {
+            display: flex;
+            flex: 1;
+            gap: 12px;
+            min-height: 0;
+        }
+        .panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .panel-header {
+            background: #252526;
+            padding: 8px 12px;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #aaa;
+            border-bottom: 1px solid #333;
+        }
+        textarea#editor {
+            flex: 1;
+            width: 100%;
+            background: #1e1e1e;
+            color: #9cdcfe;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            border: none;
+            padding: 12px;
+            resize: none;
+            outline: none;
+        }
+        pre#console {
+            flex: 1;
+            margin: 0;
+            padding: 12px;
+            background: #0d0d0d;
+            color: #4af626;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+        @media (max-width: 768px) {
+            .workspace { flex-direction: column; }
+        }
     </style>
 </head>
 <body>
 
-    <div id="output">1/3 Inizializzazione ambiente Python e Pandas...</div>
+    <header>
+        <span class="title">🐍 Python Web Runner</span>
+        <div class="controls">
+            <button id="run-btn" disabled>⏳ Caricamento Python...</button>
+            <button id="clear-btn" class="secondary">Pulisci Console</button>
+        </div>
+    </header>
 
-    <script type="py" worker config='{"packages":["pandas"]}'>
+    <div class="workspace">
+        <div class="panel">
+            <div class="panel-header">Codice Sorgente (Modificabile)</div>
+            <textarea id="editor" spellcheck="false">Caricamento codice dal link raw...</textarea>
+        </div>
+        <div class="panel">
+            <div class="panel-header">Console di Output</div>
+            <pre id="console">Inizializzazione ambiente Python e Pandas in corso...</pre>
+        </div>
+    </div>
+
+    <script type="py" config='{"packages":["pandas"]}'>
         import sys, io, traceback, urllib.request
         import pandas as pd
-        from pyscript import window, document
+        from pyodide.ffi import create_proxy
+        from js import window, document, XMLHttpRequest
 
-        def aggiorna_schermo(testo):
-            document.getElementById("output").innerText = testo
+        editor = document.getElementById("editor")
+        console = document.getElementById("console")
+        run_btn = document.getElementById("run-btn")
+        clear_btn = document.getElementById("clear-btn")
 
-        aggiorna_schermo("2/3 Download dello script da GitHub...")
+        # 1. PATCH URLLIB & PANDAS PER IL BROWSER
+        class BrowserResponse:
+            def __init__(self, text):
+                self._bytes = text.encode('utf-8')
+            def read(self):
+                return self._bytes
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                pass
 
-        output_buffer = io.StringIO()
-        sys.stdout = output_buffer
+        def custom_urlopen(url, *args, **kwargs):
+            url_str = url.full_url if hasattr(url, 'full_url') else str(url)
+            xhr = XMLHttpRequest.new()
+            xhr.open("GET", url_str, False)
+            xhr.send(None)
+            if xhr.status == 200:
+                return BrowserResponse(xhr.responseText)
+            raise Exception(f"Errore HTTP {xhr.status} su {url_str}")
+
+        urllib.request.urlopen = custom_urlopen
+
+        orig_read_csv = pd.read_csv
+        def custom_read_csv(filepath_or_buffer, *args, **kwargs):
+            if isinstance(filepath_or_buffer, str) and filepath_or_buffer.startswith("http"):
+                csv_text = custom_urlopen(filepath_or_buffer).read().decode('utf-8')
+                return orig_read_csv(io.StringIO(csv_text), *args, **kwargs)
+            return orig_read_csv(filepath_or_buffer, *args, **kwargs)
+
+        pd.read_csv = custom_read_csv
+        pd.Series.__int__ = lambda self: int(self.iloc[0])
+
+        # 2. FUNZIONE PER ESEGUIRE IL CODICE NELL'EDITOR
+        def esegui_codice(event=None):
+            console.innerText = "Esecuzione in corso...\n"
+            output_buffer = io.StringIO()
+            sys.stdout = output_buffer
+            try:
+                codice = editor.value
+                exec(codice, {"__name__": "__main__"})
+                console.innerText = output_buffer.getvalue()
+            except Exception:
+                console.innerText = f"{output_buffer.getvalue()}\n--- ERRORE ---\n{traceback.format_exc()}"
+
+        def pulisci_console(event=None):
+            console.innerText = ""
+
+        # 3. CARICAMENTO AUTOMATICO DELLO SCRIPT ALL'AVVIO
+        params = window.URLSearchParams.new(window.location.search)
+        raw_url = params.get("script")
+        if not raw_url:
+            raw_url = "https://githubusercontent.com"
 
         try:
-            # 1. PATCH URLLIB (funziona nei Worker senza bloccare la pagina)
-            class BrowserResponse:
-                def __init__(self, text):
-                    self._bytes = text.encode('utf-8')
-                def read(self):
-                    return self._bytes
-                def __enter__(self):
-                    return self
-                def __exit__(self, *args):
-                    pass
-
-            def custom_urlopen(url, *args, **kwargs):
-                url_str = url.full_url if hasattr(url, 'full_url') else str(url)
-                from js import XMLHttpRequest
-                xhr = XMLHttpRequest.new()
-                xhr.open("GET", url_str, False)
-                xhr.send(None)
-                if xhr.status == 200:
-                    return BrowserResponse(xhr.responseText)
-                raise Exception(f"Errore HTTP {xhr.status} su {url_str}")
-
-            urllib.request.urlopen = custom_urlopen
-
-            # 2. PATCH PANDAS
-            orig_read_csv = pd.read_csv
-            def custom_read_csv(filepath_or_buffer, *args, **kwargs):
-                if isinstance(filepath_or_buffer, str) and filepath_or_buffer.startswith("http"):
-                    csv_text = custom_urlopen(filepath_or_buffer).read().decode('utf-8')
-                    return orig_read_csv(io.StringIO(csv_text), *args, **kwargs)
-                return orig_read_csv(filepath_or_buffer, *args, **kwargs)
-
-            pd.read_csv = custom_read_csv
-            pd.Series.__int__ = lambda self: int(self.iloc[0])
-
-            # 3. LEGGE IL LINK RAW (?script=...) O USA IL TUO DEFAULT
-            params = window.URLSearchParams.new(window.location.search)
-            raw_url = params.get("script")
-            if not raw_url:
-                raw_url = "https://githubusercontent.com"
-
-            # 4. SCARICA ED ESEGUE LO SCRIPT
-            codice_esterno = custom_urlopen(raw_url).read().decode('utf-8')
-            aggiorna_schermo("3/3 Esecuzione codice e download dati Protezione Civile...")
-            
-            exec(codice_esterno, {"__name__": "__main__"})
-            
-            aggiorna_schermo(output_buffer.getvalue())
-
-        except Exception:
-            aggiorna_schermo(f"ERRORE:\n{traceback.format_exc()}\n\nOUTPUT PARZIALE:\n{output_buffer.getvalue()}")
+            codice_scaricato = custom_urlopen(raw_url).read().decode('utf-8')
+            editor.value = codice_scaricato
+            run_btn.disabled = False
+            run_btn.innerText = "▶ Esegui Script"
+            run_btn.addEventListener("click", create_proxy(esegui_codice))
+            clear_btn.addEventListener("click", create_proxy(pulisci_console))
+            esegui_codice()
+        except Exception as e:
+            editor.value = f"# Impossibile scaricare il file da:\n# {raw_url}\n# Errore: {e}"
+            console.innerText = f"Errore nel caricamento iniziale:\n{e}"
+            run_btn.disabled = False
+            run_btn.innerText = "▶ Esegui Script"
+            run_btn.addEventListener("click", create_proxy(esegui_codice))
     </script>
 
 </body>
