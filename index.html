@@ -12,24 +12,23 @@
 </head>
 <body>
 
-    <div id="output">Caricamento Python e Pandas (può richiedere qualche secondo)...</div>
+    <div id="output">1/3 Inizializzazione ambiente Python e Pandas...</div>
 
-    <!-- Precarica pandas nell'ambiente browser -->
-    <py-config>
-        packages = ["pandas"]
-    </py-config>
-
-    <script type="py">
+    <script type="py" worker config='{"packages":["pandas"]}'>
         import sys, io, traceback, urllib.request
         import pandas as pd
-        from js import window, XMLHttpRequest
-        from pyscript import display
+        from pyscript import window, document
+
+        def aggiorna_schermo(testo):
+            document.getElementById("output").innerText = testo
+
+        aggiorna_schermo("2/3 Download dello script da GitHub...")
 
         output_buffer = io.StringIO()
         sys.stdout = output_buffer
 
         try:
-            # 1. PATCH URLLIB: Permette urlopen() con HTTPS nel browser
+            # 1. PATCH URLLIB (funziona nei Worker senza bloccare la pagina)
             class BrowserResponse:
                 def __init__(self, text):
                     self._bytes = text.encode('utf-8')
@@ -42,6 +41,7 @@
 
             def custom_urlopen(url, *args, **kwargs):
                 url_str = url.full_url if hasattr(url, 'full_url') else str(url)
+                from js import XMLHttpRequest
                 xhr = XMLHttpRequest.new()
                 xhr.open("GET", url_str, False)
                 xhr.send(None)
@@ -51,7 +51,7 @@
 
             urllib.request.urlopen = custom_urlopen
 
-            # 2. PATCH PANDAS: Fa funzionare pd.read_csv(url) e int(Series)
+            # 2. PATCH PANDAS
             orig_read_csv = pd.read_csv
             def custom_read_csv(filepath_or_buffer, *args, **kwargs):
                 if isinstance(filepath_or_buffer, str) and filepath_or_buffer.startswith("http"):
@@ -66,16 +66,18 @@
             params = window.URLSearchParams.new(window.location.search)
             raw_url = params.get("script")
             if not raw_url:
-                raw_url = "https://raw.githubusercontent.com/michelecampofredano/bollettino_covid_giornaliero/refs/heads/main/bollettino_covid.py"
+                raw_url = "https://githubusercontent.com"
 
             # 4. SCARICA ED ESEGUE LO SCRIPT
             codice_esterno = custom_urlopen(raw_url).read().decode('utf-8')
+            aggiorna_schermo("3/3 Esecuzione codice e download dati Protezione Civile...")
+            
             exec(codice_esterno, {"__name__": "__main__"})
             
-            display(output_buffer.getvalue(), target="output", append=False)
+            aggiorna_schermo(output_buffer.getvalue())
 
         except Exception:
-            display(f"ERRORE:\n{traceback.format_exc()}\n\nOUTPUT PARZIALE:\n{output_buffer.getvalue()}", target="output", append=False)
+            aggiorna_schermo(f"ERRORE:\n{traceback.format_exc()}\n\nOUTPUT PARZIALE:\n{output_buffer.getvalue()}")
     </script>
 
 </body>
