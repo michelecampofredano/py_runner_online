@@ -1,277 +1,318 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="it" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Python Raw Runner IDE</title>
+    <title>Universal Python Runner (Pyodide)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Pyodide WebAssembly Python Runtime -->
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
     
-    <!-- PyScript -->
-    <link rel="stylesheet" href="https://pyscript.net">
-    <script type="module" src="https://pyscript.net"></script>
-    
-    <!-- CodeMirror (Syntax Highlighting + Numeri di riga) -->
-    <link rel="stylesheet" href="https://cloudflare.com">
-    <link rel="stylesheet" href="https://cloudflare.com">
-    <script src="https://cloudflare.com"></script>
-    <script src="https://cloudflare.com"></script>
-
-    <style>
-        * { box-sizing: border-box; }
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #121212;
-            color: #e0e0e0;
-            margin: 0;
-            padding: 12px;
-            display: flex;
-            flex-direction: column;
-            height: 100vh;
-            gap: 10px;
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Consolas', 'monospace'],
+                    },
+                    colors: {
+                        vscode: {
+                            bg: '#1e1e1e',
+                            panel: '#252526',
+                            header: '#2d2d30',
+                            border: '#3c3c3c',
+                            console: '#0c0c0c',
+                            accent: '#007acc',
+                            accentHover: '#005f9e'
+                        }
+                    }
+                }
+            }
         }
-        header {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            align-items: center;
-            background: #1e1e1e;
-            padding: 10px 14px;
-            border-radius: 6px;
-            border: 1px solid #333;
-        }
-        .title {
-            font-weight: bold;
-            font-size: 15px;
-            color: #61dafb;
-            white-space: nowrap;
-        }
-        .url-bar {
-            display: flex;
-            flex: 1;
-            min-width: 240px;
-            gap: 6px;
-        }
-        input#url-input {
-            flex: 1;
-            background: #121212;
-            color: #d4d4d4;
-            border: 1px solid #444;
-            border-radius: 4px;
-            padding: 7px 10px;
-            font-family: 'Consolas', monospace;
-            font-size: 12px;
-            outline: none;
-        }
-        input#url-input:focus { border-color: #61dafb; }
-        .controls { display: flex; gap: 8px; }
-        button {
-            background: #28a745;
-            color: white;
-            border: none;
-            padding: 7px 14px;
-            border-radius: 4px;
-            cursor: pointer;
-            font-weight: bold;
-            font-size: 13px;
-            white-space: nowrap;
-        }
-        button:hover { background: #218838; }
-        button:disabled { background: #555; cursor: not-allowed; }
-        button.load-btn { background: #007acc; }
-        button.load-btn:hover { background: #0062a3; }
-        button.secondary { background: #444; }
-        button.secondary:hover { background: #555; }
-        
-        .workspace {
-            display: flex;
-            flex: 1;
-            gap: 12px;
-            min-height: 0;
-        }
-        .panel {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            background: #1e1e1e;
-            border: 1px solid #333;
-            border-radius: 6px;
-            overflow: hidden;
-        }
-        .panel-header {
-            background: #252526;
-            padding: 7px 12px;
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            color: #aaa;
-            border-bottom: 1px solid #333;
-        }
-        .editor-wrapper {
-            flex: 1;
-            position: relative;
-            min-height: 0;
-        }
-        .CodeMirror {
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            height: 100% !important;
-            font-family: 'Consolas', 'Courier New', monospace;
-            font-size: 13px;
-            line-height: 1.5;
-        }
-        pre#console {
-            flex: 1;
-            margin: 0;
-            padding: 12px;
-            background: #0d0d0d;
-            color: #4af626;
-            font-family: 'Consolas', 'Courier New', monospace;
-            font-size: 13px;
-            line-height: 1.5;
-            overflow-y: auto;
-            white-space: pre-wrap;
-        }
-        @media (max-width: 768px) {
-            .workspace { flex-direction: column; }
-        }
-    </style>
+    </script>
 </head>
-<body>
+<body class="bg-vscode-bg text-neutral-200 font-sans h-screen flex flex-col p-3 sm:p-4 overflow-hidden select-none">
 
-    <header>
-        <span class="title">🐍 Python IDE</span>
-        <div class="url-bar">
-            <input type="text" id="url-input" placeholder="Incolla qui un link raw di GitHub (.py)...">
-            <button id="load-btn" class="load-btn" disabled>Carica</button>
+    <!-- Barra superiore di controllo -->
+    <header class="bg-vscode-panel border border-vscode-border rounded-lg p-3 mb-3 flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 shadow-lg shrink-0">
+        <div class="flex items-center gap-2 flex-1 min-w-0">
+            <span class="bg-vscode-accent/20 text-blue-400 border border-blue-500/30 px-2.5 py-1.5 rounded-md text-xs font-semibold tracking-wide shrink-0 hidden sm:inline-block">
+                PYTHON 3.12
+            </span>
+            <input 
+                type="text" 
+                id="urlInput" 
+                value="https://github.com/michelecampofredano/bollettino_covid_giornaliero/blob/main/bollettino_covid.py" 
+                placeholder="Incolla URL GitHub (blob o raw)..."
+                class="w-full bg-vscode-bg border border-vscode-border focus:border-vscode-accent focus:outline-none rounded-md px-3 py-2 text-xs sm:text-sm font-mono text-neutral-200 placeholder-neutral-500 transition-colors"
+            >
         </div>
-        <div class="controls">
-            <button id="run-btn" disabled>⏳ Caricamento Python...</button>
-            <button id="clear-btn" class="secondary">Pulisci</button>
+
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+            <button 
+                onclick="loadFromUrl()" 
+                class="flex-1 sm:flex-none bg-neutral-700 hover:bg-neutral-600 active:scale-[0.98] text-neutral-100 font-medium text-xs sm:text-sm px-3.5 py-2 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 border border-neutral-600"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Carica Script
+            </button>
+
+            <button 
+                id="runBtn" 
+                onclick="runCode()" 
+                disabled
+                class="flex-1 sm:flex-none bg-vscode-accent hover:bg-vscode-accentHover disabled:bg-neutral-700 disabled:text-neutral-400 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-xs sm:text-sm px-4 py-2 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+            >
+                <span id="runSpinner" class="animate-spin inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full"></span>
+                <span id="runBtnText">Caricamento Python...</span>
+            </button>
+
+            <button 
+                onclick="clearConsole()" 
+                class="flex-1 sm:flex-none bg-neutral-800 hover:bg-neutral-700 active:scale-[0.98] text-neutral-300 font-medium text-xs sm:text-sm px-3.5 py-2 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 border border-vscode-border"
+                title="Svuota la console"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                Pulisci Console
+            </button>
         </div>
     </header>
 
-    <div class="workspace">
-        <div class="panel">
-            <div class="panel-header">Editor Python (Modificabile)</div>
-            <div class="editor-wrapper">
-                <textarea id="editor"># Caricamento codice in corso...</textarea>
+    <!-- Area di lavoro principale: Editor + Console -->
+    <main class="grid grid-cols-1 lg:grid-cols-2 gap-3 flex-1 min-h-0">
+        
+        <!-- Pannello Sinistro: Editor Codice Python -->
+        <section class="bg-vscode-panel border border-vscode-border rounded-lg flex flex-col overflow-hidden shadow-lg min-h-[250px]">
+            <div class="bg-vscode-header border-b border-vscode-border px-3.5 py-2 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+                    <h2 class="text-xs sm:text-sm font-semibold text-neutral-200 tracking-wide">Codice Python</h2>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="scriptStatus" class="text-xs font-medium text-emerald-400">In attesa...</span>
+                    <button 
+                        onclick="copyCode()" 
+                        id="copyBtn"
+                        class="text-xs text-neutral-400 hover:text-white bg-neutral-700/60 hover:bg-neutral-700 px-2 py-1 rounded transition-colors cursor-pointer"
+                    >
+                        Copia
+                    </button>
+                </div>
             </div>
-        </div>
-        <div class="panel">
-            <div class="panel-header">Console di Output</div>
-            <pre id="console">Inizializzazione ambiente Python e Pandas in corso...</pre>
-        </div>
-    </div>
+            <textarea 
+                id="codeEditor" 
+                spellcheck="false" 
+                placeholder="Scrivi o carica qui il tuo codice Python..."
+                class="flex-1 w-full bg-vscode-bg text-[#9cdcfe] font-mono text-xs sm:text-sm leading-relaxed p-3.5 resize-none focus:outline-none select-text overflow-auto"
+            ></textarea>
+        </section>
 
-    <!-- Inizializzazione CodeMirror -->
+        <!-- Pannello Destro: Console di Output -->
+        <section class="bg-vscode-panel border border-vscode-border rounded-lg flex flex-col overflow-hidden shadow-lg min-h-[250px]">
+            <div class="bg-vscode-header border-b border-vscode-border px-3.5 py-2 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                    <h2 class="text-xs sm:text-sm font-semibold text-neutral-200 tracking-wide">Console Output</h2>
+                </div>
+                <span id="pyodideStatus" class="text-xs text-neutral-400 font-mono">Runtime: Inizializzazione...</span>
+            </div>
+            <div 
+                id="console" 
+                class="flex-1 w-full bg-vscode-console text-neutral-300 font-mono text-xs sm:text-sm leading-relaxed p-3.5 overflow-y-auto whitespace-pre-wrap break-words select-text"
+            ></div>
+        </section>
+
+    </main>
+
     <script>
-        window.pyEditor = CodeMirror.fromTextArea(document.getElementById("editor"), {
-            mode: "python",
-            theme: "dracula",
-            lineNumbers: true,
-            indentUnit: 4,
-            tabSize: 4,
-            indentWithTabs: false,
-            matchBrackets: true
+        let pyodide = null;
+        const consoleEl = document.getElementById('console');
+        const codeEditor = document.getElementById('codeEditor');
+        const runBtn = document.getElementById('runBtn');
+        const runBtnText = document.getElementById('runBtnText');
+        const runSpinner = document.getElementById('runSpinner');
+        const statusEl = document.getElementById('scriptStatus');
+        const pyodideStatusEl = document.getElementById('pyodideStatus');
+
+        /**
+         * Aggiunge una riga di testo nella console HTML
+         * @param {string} text - Testo da stampare
+         * @param {string} type - 'stdout', 'stderr', o 'system'
+         */
+        function appendToConsole(text, type = 'stdout') {
+            const line = document.createElement('div');
+            if (type === 'stderr') {
+                line.className = 'text-red-400';
+            } else if (type === 'system') {
+                line.className = 'text-blue-400 italic my-1';
+            } else {
+                line.className = 'text-neutral-200';
+            }
+            line.textContent = text;
+            consoleEl.appendChild(line);
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        /**
+         * Svuota completamente la console di output
+         */
+        function clearConsole() {
+            consoleEl.innerHTML = '';
+        }
+
+        /**
+         * Copia il codice dall'editor negli appunti usando execCommand
+         */
+        function copyCode() {
+            const copyBtn = document.getElementById('copyBtn');
+            codeEditor.select();
+            try {
+                document.execCommand('copy');
+                copyBtn.textContent = 'Copiato!';
+                copyBtn.classList.add('text-emerald-400');
+                setTimeout(() => {
+                    copyBtn.textContent = 'Copia';
+                    copyBtn.classList.remove('text-emerald-400');
+                }, 1500);
+            } catch (err) {
+                appendToConsole('Impossibile copiare il codice: ' + err, 'stderr');
+            }
+            window.getSelection().removeAllRanges();
+        }
+
+        /**
+         * Converte automaticamente un link GitHub standard (/blob/) nel rispettivo link raw
+         */
+        function toRawGitHubUrl(url) {
+            if (url.includes('github.com') && url.includes('/blob/')) {
+                return url
+                    .replace('github.com', 'raw.githubusercontent.com')
+                    .replace('/blob/', '/');
+            }
+            return url;
+        }
+
+        /**
+         * Scarica il codice sorgente Python dall'URL specificato
+         */
+        async function loadFromUrl() {
+            const inputUrl = document.getElementById('urlInput').value.trim();
+            if (!inputUrl) return;
+
+            const rawUrl = toRawGitHubUrl(inputUrl);
+            statusEl.textContent = 'Scaricamento codice...';
+            statusEl.className = 'text-xs font-medium text-amber-400';
+
+            try {
+                const response = await fetch(rawUrl);
+                if (!response.ok) {
+                    throw new Error(`Errore HTTP ${response.status} (${response.statusText})`);
+                }
+                const code = await response.text();
+                codeEditor.value = code;
+                statusEl.textContent = 'Script caricato';
+                statusEl.className = 'text-xs font-medium text-emerald-400';
+            } catch (err) {
+                statusEl.textContent = 'Errore caricamento';
+                statusEl.className = 'text-xs font-medium text-red-400';
+                appendToConsole(`[Errore Fetch] Impossibile scaricare lo script da:\n${rawUrl}\nDettaglio: ${err.message}`, 'stderr');
+            }
+        }
+
+        /**
+         * Aggiorna lo stato visivo del pulsante Esegui
+         */
+        function setRunButtonState(isReady, label, isRunning = false) {
+            runBtn.disabled = !isReady;
+            runBtnText.textContent = label;
+            if (isRunning || !isReady) {
+                runSpinner.classList.remove('hidden');
+            } else {
+                runSpinner.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Inizializza l'ambiente Pyodide all'avvio della pagina
+         */
+        async function init() {
+            // Avvia subito il caricamento dello script predefinito in parallelo
+            loadFromUrl();
+
+            try {
+                pyodide = await loadPyodide({
+                    stdout: (text) => appendToConsole(text, 'stdout'),
+                    stderr: (text) => appendToConsole(text, 'stderr')
+                });
+
+                // Precarica micropip per la gestione di eventuali pacchetti pure-Python
+                await pyodide.loadPackage('micropip');
+
+                pyodideStatusEl.textContent = 'Runtime: Pyodide v0.26.4 Pronto';
+                pyodideStatusEl.className = 'text-xs text-emerald-400 font-mono';
+                setRunButtonState(true, '▶ Esegui Codice', false);
+                appendToConsole('Ambiente Python (WebAssembly) inizializzato e pronto.', 'system');
+            } catch (err) {
+                pyodideStatusEl.textContent = 'Runtime: Errore';
+                pyodideStatusEl.className = 'text-xs text-red-400 font-mono';
+                setRunButtonState(false, 'Errore Pyodide', false);
+                runSpinner.classList.add('hidden');
+                appendToConsole('Errore critico durante il caricamento di Pyodide: ' + err.message, 'stderr');
+            }
+        }
+
+        /**
+         * Analizza le dipendenze ed esegue il codice presente nell'editor
+         */
+        async function runCode() {
+            if (!pyodide) return;
+            const code = codeEditor.value;
+            if (!code.trim()) {
+                appendToConsole('Nessun codice da eseguire nell\'editor.', 'system');
+                return;
+            }
+
+            setRunButtonState(false, 'Esecuzione in corso...', true);
+            appendToConsole('--- Avvio esecuzione script ---', 'system');
+
+            try {
+                // Rileva ed installa automaticamente i pacchetti importati supportati da Pyodide
+                await pyodide.loadPackagesFromImports(code, {
+                    messageCallback: (msg) => appendToConsole(`[Pacchetti] ${msg}`, 'system'),
+                    errorCallback: (err) => appendToConsole(`[Avviso Pacchetti] ${err}`, 'stderr')
+                });
+
+                // Esegue il codice Python in modo asincrono
+                await pyodide.runPythonAsync(code);
+                appendToConsole('--- Esecuzione completata con successo ---', 'system');
+            } catch (err) {
+                appendToConsole(err.toString(), 'stderr');
+                appendToConsole('--- Esecuzione terminata con errori ---', 'system');
+            } finally {
+                setRunButtonState(true, '▶ Esegui Codice', false);
+            }
+        }
+
+        // Supporto tasto Tab nell'editor per indentazione a 4 spazi
+        codeEditor.addEventListener('keydown', function(e) {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                const start = this.selectionStart;
+                const end = this.selectionEnd;
+                this.value = this.value.substring(0, start) + '    ' + this.value.substring(end);
+                this.selectionStart = this.selectionEnd = start + 4;
+            }
         });
+
+        // Avvio automatico al caricamento del DOM
+        window.addEventListener('DOMContentLoaded', init);
     </script>
-
-    <!-- Motore PyScript -->
-    <script type="py" config='{"packages":["pandas"]}'>
-        import sys, io, traceback, urllib.request
-        import pandas as pd
-        from pyodide.ffi import create_proxy
-        from js import window, document, XMLHttpRequest
-
-        console = document.getElementById("console")
-        url_input = document.getElementById("url-input")
-        load_btn = document.getElementById("load-btn")
-        run_btn = document.getElementById("run-btn")
-        clear_btn = document.getElementById("clear-btn")
-
-        # 1. PATCH URLLIB & PANDAS PER IL BROWSER
-        class BrowserResponse:
-            def __init__(self, text):
-                self._bytes = text.encode('utf-8')
-            def read(self):
-                return self._bytes
-            def __enter__(self):
-                return self
-            def __exit__(self, *args):
-                pass
-
-        def custom_urlopen(url, *args, **kwargs):
-            url_str = url.full_url if hasattr(url, 'full_url') else str(url)
-            xhr = XMLHttpRequest.new()
-            xhr.open("GET", url_str, False)
-            xhr.send(None)
-            if xhr.status == 200:
-                return BrowserResponse(xhr.responseText)
-            raise Exception(f"Errore HTTP {xhr.status} su {url_str}")
-
-        urllib.request.urlopen = custom_urlopen
-
-        orig_read_csv = pd.read_csv
-        def custom_read_csv(filepath_or_buffer, *args, **kwargs):
-            if isinstance(filepath_or_buffer, str) and filepath_or_buffer.startswith("http"):
-                csv_text = custom_urlopen(filepath_or_buffer).read().decode('utf-8')
-                return orig_read_csv(io.StringIO(csv_text), *args, **kwargs)
-            return orig_read_csv(filepath_or_buffer, *args, **kwargs)
-
-        pd.read_csv = custom_read_csv
-        pd.Series.__int__ = lambda self: int(self.iloc[0])
-
-        # 2. FUNZIONI DI ESECUZIONE E CARICAMENTO
-        def esegui_codice(event=None):
-            console.innerText = "Esecuzione in corso...\n"
-            output_buffer = io.StringIO()
-            sys.stdout = output_buffer
-            try:
-                codice = window.pyEditor.getValue()
-                exec(codice, {"__name__": "__main__"})
-                console.innerText = output_buffer.getvalue()
-            except Exception:
-                console.innerText = f"{output_buffer.getvalue()}\n--- ERRORE ---\n{traceback.format_exc()}"
-
-        def carica_da_url(event=None):
-            target_url = url_input.value.strip()
-            if not target_url:
-                return
-            console.innerText = f"Download dello script da:\n{target_url}\n"
-            try:
-                codice_scaricato = custom_urlopen(target_url).read().decode('utf-8')
-                window.pyEditor.setValue(codice_scaricato)
-                esegui_codice()
-            except Exception as e:
-                window.pyEditor.setValue(f"# Impossibile scaricare il file da:\n# {target_url}\n# Errore: {e}")
-                console.innerText = f"Errore nel caricamento:\n{e}"
-
-        def gestisci_invio(event):
-            if event.key == "Enter":
-                carica_da_url()
-
-        def pulisci_console(event=None):
-            console.innerText = ""
-
-        # 3. AVVIO INIZIALE E COLLEGAMENTO PULSANTI
-        params = window.URLSearchParams.new(window.location.search)
-        raw_url = params.get("script")
-        if not raw_url:
-            raw_url = "https://githubusercontent.com"
-
-        url_input.value = raw_url
-
-        load_btn.disabled = False
-        run_btn.disabled = False
-        run_btn.innerText = "▶ Esegui"
-
-        load_btn.addEventListener("click", create_proxy(carica_da_url))
-        url_input.addEventListener("keypress", create_proxy(gestisci_invio))
-        run_btn.addEventListener("click", create_proxy(esegui_codice))
-        clear_btn.addEventListener("click", create_proxy(pulisci_console))
-
-        # Carica ed esegue automaticamente lo script iniziale
-        carica_da_url()
-    </script>
-
 </body>
 </html>
