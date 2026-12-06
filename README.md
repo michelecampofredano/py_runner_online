@@ -2,31 +2,35 @@
 
 Un esecutore universale di codice **Python 3.12** interamente client-side, basato su **Pyodide (WebAssembly)** e ospitabile gratuitamente su **GitHub Pages** senza alcun server backend.
 
-👉 **Provalo subito online:** [https://michelecampofredano.github.io/py_runner_online/](https://michelecampofredano.github.io/py_runner_online/)
-
----
+👉 **Provalo subito online:** <https://michelecampofredano.github.io/py_runner_online/>
 
 ## ✨ Funzionalità principali
 
 * **Esecuzione Python 100% nel browser:** Utilizza Pyodide v0.26.4 per eseguire script Python direttamente lato client, senza costi di server o configurazioni complesse.
-* **Caricamento diretto da GitHub:** Inserisci qualsiasi link a un file `.py` su GitHub (sia in formato `/blob/` che `raw.githubusercontent.com`): il runner lo converte automaticamente e lo carica nell'editor pronto per l'esecuzione.
-* **Installazione automatica dei pacchetti:** Rileva gli `import` presenti nello script (es. `pandas`, `numpy`, `matplotlib`, `requests`) e carica automaticamente le librerie compatibili prima dell'avvio.
-* **Modalità `⚡ Fix HTTPS`:** Risolve in tempo reale gli errori di rete/SSL/CORS tipici degli ambienti WebAssembly, intercettando le chiamate HTTP/HTTPS (`urllib`, `requests`, `pandas.read_csv`, `pandas.read_json`) e utilizzando automaticamente fallback proxy CORS quando necessario.
-* **Supporto nativo a `input()` interattivo:** Converte al volo le chiamate sincrone `input(...)` in richieste asincrone, mostrando una barra interattiva direttamente nella console per inserire dati da tastiera senza bloccare il browser.
-* **Generatore di `<iframe>` embeddabile (stile Trinket):** Permette di incorporare facilmente qualsiasi script Python in blog, siti web, piattaforme e-learning o documentazione.
 
----
+* **Caricamento diretto da GitHub:** Inserisci qualsiasi link a un file `.py` su GitHub (sia in formato `/blob/` che `raw.githubusercontent.com`): il runner lo converte automaticamente e lo carica nell'editor pronto per l'esecuzione.
+
+* **Installazione automatica dei pacchetti:** Rileva gli `import` presenti nello script (es. `pandas`, `numpy`, `matplotlib`, `requests`) e carica automaticamente le librerie compatibili prima dell'avvio.
+
+* **Modalità `⚡ Fix HTTPS`:** Risolve in tempo reale gli errori di rete/SSL/CORS tipici degli ambienti WebAssembly, intercettando le chiamate HTTP/HTTPS (`urllib`, `requests`, `pandas.read_csv`, `pandas.read_json`) e utilizzando automaticamente fallback proxy CORS quando necessario.
+
+* **Supporto nativo a `input()` interattivo:** Converte al volo le chiamate sincrone `input(...)` in richieste asincrone, mostrando una barra interattiva direttamente nella console per inserire dati da tastiera senza bloccare il browser.
+
+* **Generatore di `<iframe>` embeddabile (stile Trinket):** Permette di incorporare facilmente qualsiasi script Python in blog, siti web, piattaforme e-learning o documentazione.
 
 ## 🚀 Come usare l'applicazione
 
-1. Apri la web app all'indirizzo: **[https://michelecampofredano.github.io/py_runner_online/](https://michelecampofredano.github.io/py_runner_online/)**
-2. Nella barra in alto, incolla l'URL di un file Python su GitHub e clicca su **Carica Script** (oppure scrivi/modifica direttamente il codice nell'editor a sinistra).
-3. Scegli la modalità di esecuzione:
-   * **`▶ Esegui Codice`**: avvia lo script nell'ambiente Python standard.
-   * **`⚡ Fix HTTPS`**: avvia lo script attivando il bridge di rete per scaricare file CSV/JSON/API esterni senza blocchi CORS.
-4. Visualizza l'output (e rispondi a eventuali richieste `input()`) nel pannello **Console Output** a destra.
+1. Apri la web app all'indirizzo: [**https://michelecampofredano.github.io/py_runner_online/**](https://michelecampofredano.github.io/py_runner_online/)
 
----
+2. Nella barra in alto, incolla l'URL di un file Python su GitHub e clicca su **Carica Script** (oppure scrivi/modifica direttamente il codice nell'editor a sinistra).
+
+3. Scegli la modalità di esecuzione:
+
+   * **`▶ Esegui Codice`**: avvia lo script nell'ambiente Python standard.
+
+   * **`⚡ Fix HTTPS`**: avvia lo script attivando il bridge di rete per scaricare file CSV/JSON/API esterni senza blocchi CORS.
+
+4. Visualizza l'output (e rispondi a eventuali richieste `input()`) nel pannello **Console Output** a destra.
 
 ## 🧩 Come incorporare (Embed) uno script sul tuo sito web
 
@@ -48,32 +52,49 @@ Proprio come **Trinket**, puoi incorporare il runner in qualsiasi pagina HTML tr
 
 ### Parametri URL supportati per l'embed
 
-Puoi personalizzare il comportamento dell'iframe combinando i seguenti parametri nella query string (`?...`):
+Puoi personalizzare il comportamento dell'iframe combinando i seguenti parametri nella query string (`?...`) all'interno dell'attributo `src="..."` (separati dal carattere `&`), e non come attributi HTML separati sul tag `<iframe>`:
 
-| Parametro | Valori | Descrizione |
-| :--- | :--- | :--- |
-| `embed` | `1` | Attiva la modalità embed (nasconde la sezione di generazione iframe in basso). |
-| `script` | `<URL_GITHUB>` | Precarica automaticamente lo script Python indicato nell'editor. |
-| `view` | `both` \| `output` \| `code` | Sceglie cosa mostrare: entrambi i pannelli (`both`), solo la console (`output`) o solo l'editor (`code`). |
-| `autorun` | `1` | Avvia automaticamente l'esecuzione dello script non appena Pyodide è pronto. |
-| `fixhttps` | `1` | Attiva automaticamente la modalità **⚡ Fix HTTPS** in combinazione con `autorun=1`. |
-| `hidebar` | `1` | Nasconde il campo di inserimento URL nella barra superiore per una vista ancora più pulita. |
+| Parametro | Valori | Descrizione | 
+| ----- | ----- | ----- | 
+| `embed` | `1` | Attiva la modalità embed (nasconde la sezione di generazione iframe in basso). | 
+| `script` | `<URL_GITHUB>` | Precarica automaticamente lo script Python indicato nell'editor. | 
+| `view` | `both` \| `output` \| `code` | Sceglie cosa mostrare: entrambi i pannelli (`both`), solo la console (`output`) o solo l'editor (`code`). | 
+| `autorun` | `1` | Avvia automaticamente l'esecuzione dello script non appena Pyodide è pronto. | 
+| `fixhttps` | `1` | Attiva automaticamente la modalità **⚡ Fix HTTPS** in combinazione con `autorun=1`. | 
+| `hidebar` | `1` | Nasconde il campo di inserimento URL nella barra superiore per una vista ancora più pulita. | 
 
----
+### Esempio completo con `autorun`, `fixhttps`, `hidebar` e `view=output`
+
+Se vuoi incorporare uno script con **avvio automatico**, **modalità Fix HTTPS attiva**, **barra URL nascosta** e **sola console di output**, inserisci tutti i parametri dentro `src`:
+
+```html
+<iframe 
+  src="https://michelecampofredano.github.io/py_runner_online/?embed=1&script=https://github.com/michelecampofredano/bollettino_covid_giornaliero/blob/main/bollettino_covid.py&fixhttps=1&autorun=1&hidebar=1&view=output" 
+  width="100%" 
+  height="356" 
+  frameborder="0" 
+  marginwidth="0" 
+  marginheight="0" 
+  allowfullscreen>
+</iframe>
+```
 
 ## 🛠️ Installazione sul tuo repository GitHub
 
 Il progetto è composto da un **singolo file (`index.html`)** privo di dipendenze locali:
 
 1. Fai un **Fork** di questo repository oppure scarica il file `index.html`.
-2. Vai nelle impostazioni del tuo repository su GitHub: **Settings > Pages**.
-3. Sotto **Build and deployment > Branch**, seleziona `main` (cartella `/ (root)`) e salva.
-4. Dopo pochi istanti la tua istanza sarà attiva su `https://<tuo-username>.github.io/<nome-repo>/`.
 
----
+2. Vai nelle impostazioni del tuo repository su GitHub: **Settings > Pages**.
+
+3. Sotto **Build and deployment > Branch**, seleziona `main` (cartella `/ (root)`) e salva.
+
+4. Dopo pochi istanti la tua istanza sarà attiva su `https://<tuo-username>.github.io/<nome-repo>/`.
 
 ## 👤 Autore e Repository
 
 * **Ideato e sviluppato da:** Michele C.
-* **Repository GitHub:** [https://github.com/michelecampofredano/py_runner_online](https://github.com/michelecampofredano/py_runner_online)
-* **Demo Live:** [https://michelecampofredano.github.io/py_runner_online/](https://michelecampofredano.github.io/py_runner_online/)
+
+* **Repository GitHub:** <https://github.com/michelecampofredano/py_runner_online>
+
+* **Demo Live:** <https://michelecampofredano.github.io/py_runner_online/>
