@@ -137,6 +137,23 @@
                 id="console" 
                 class="flex-1 w-full bg-vscode-console text-neutral-300 font-mono text-xs sm:text-sm leading-relaxed p-3.5 overflow-auto whitespace-pre-wrap break-words select-text m-0"
             ></pre>
+            <!-- Barra di input interattivo per la funzione input() di Python -->
+            <div id="consoleInputBar" class="hidden bg-[#181818] border-t border-amber-500/50 px-3 py-2 flex items-center gap-2 shrink-0">
+                <span id="consolePromptLabel" class="text-xs font-mono text-amber-400 shrink-0 max-w-[45%] truncate">&gt;</span>
+                <input 
+                    type="text" 
+                    id="consoleStdinInput" 
+                    placeholder="Digita la risposta e premi Invio..."
+                    class="flex-1 bg-vscode-bg border border-vscode-border focus:border-amber-400 focus:outline-none rounded px-2.5 py-1 text-xs sm:text-sm font-mono text-white select-text"
+                >
+                <button 
+                    type="button" 
+                    onclick="submitStdinInput()"
+                    class="bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs px-3 py-1 rounded transition-colors cursor-pointer shrink-0"
+                >
+                    Invia ↵
+                </button>
+            </div>
         </section>
 
     </main>
@@ -307,18 +324,220 @@
             if (consoleEl) consoleEl.innerHTML = '';
         }
 
+        let pendingStdinResolver = null;
+
         /**
-         * Copia il contenuto dell'editor negli appunti
+         * Mostra la barra di input interattivo nella console e attende la risposta dell'utente
+         */
+        function requestUserInput(promptText = '') {
+            return new Promise((resolve) => {
+                const inputBar = document.getElementById('consoleInputBar');
+                const promptLabel = document.getElementById('consolePromptLabel');
+                const stdinInput = document.getElementById('consoleStdinInput');
+
+                if (promptText) {
+                    appendToConsole(promptText, 'stdout');
+                }
+
+                promptLabel.textContent = promptText ? promptText.trim() : 'input():';
+                stdinInput.value = '';
+                inputBar.classList.remove('hidden');
+                stdinInput.focus();
+
+                pendingStdinResolver = (val) => {
+                    inputBar.classList.add('hidden');
+                    appendToConsole(`> ${val}`, 'system');
+                    pendingStdinResolver = null;
+                    resolve(val);
+                };
+            });
+        }
+
+        /**
+         * Conferma il valore digitato dall'utente nella console
+         */
+        function submitStdinInput() {
+            if (pendingStdinResolver) {
+                const stdinInput = document.getElementById('consoleStdinInput');
+                pendingStdinResolver(stdinInput.value);
+            }
+        }
+
+        document.getElementById('consoleStdinInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                submitStdinInput();
+            }
+        });
+
+        /**
+         * Trasforma in modo intelligente le chiamate a input(...) in await __js_input__(...)
+         * e avvolge lo script in una funzione async def __user_main__() per supportare input() senza bloccare il browser.
+         */
+        function transformCodeForAsyncInput(code) {
+            // Verifica se lo script contiene chiamate a input(
+            if (!/\binput\s*\(/.test(code)) {
+                return code;
+            }
+
+            // Sostituisce input( con await __js_input__( evitando stringhe e commenti
+            let out = '';
+            let i = 0;
+            const n = code.length;
+            let inSingle = false;
+            let inDouble = false;
+            let inTripleSingle = false;
+            let inTripleDouble = false;
+            let inComment = false;
+
+            while (i < n) {
+                const ch = code[i];
+                const next3 = code.slice(i, i + 3);
+
+                if (inComment) {
+                    out += ch;
+                    if (ch === '\n') inComment = false;
+                    i++;
+                    continue;
+                }
+                if (inTripleSingle) {
+                    if (next3 === "'''") {
+                        out += "'''";
+                        inTripleSingle = false;
+                        i += 3;
+                    } else {
+                        out += ch;
+                        i++;
+                    }
+                    continue;
+                }
+                if (inTripleDouble) {
+                    if (next3 === '"""') {
+                        out += '"""';
+                        inTripleDouble = false;
+                        i += 3;
+                    } else {
+                        out += ch;
+                        i++;
+                    }
+                    continue;
+                }
+                if (inSingle) {
+                    out += ch;
+                    if (ch === '\\' && i + 1 < n) {
+                        out += code[i + 1];
+                        i += 2;
+                        continue;
+                    }
+                    if (ch === "'") inSingle = false;
+                    i++;
+                    continue;
+                }
+                if (inDouble) {
+                    out += ch;
+                    if (ch === '\\' && i + 1 < n) {
+                        out += code[i + 1];
+                        i += 2;
+                        continue;
+                    }
+                    if (ch === '"') inDouble = false;
+                    i++;
+                    continue;
+                }
+
+                // Fuori da stringhe e commenti
+                if (ch === '#') {
+                    inComment = true;
+                    out += ch;
+                    i++;
+                    continue;
+                }
+                if (next3 === "'''") {
+                    inTripleSingle = true;
+                    out += "'''";
+                    i += 3;
+                    continue;
+                }
+                if (next3 === '"""') {
+                    inTripleDouble = true;
+                    out += '"""';
+                    i += 3;
+                    continue;
+                }
+                if (ch === "'") {
+                    inSingle = true;
+                    out += ch;
+                    i++;
+                    continue;
+                }
+                if (ch === '"') {
+                    inDouble = true;
+                    out += ch;
+                    i++;
+                    continue;
+                }
+
+                // Riconosce il token input(
+                if (code.slice(i, i + 5) === 'input') {
+                    const prevChar = i > 0 ? code[i - 1] : '';
+                    if (!/[a-zA-Z0-9_.]/.test(prevChar)) {
+                        let j = i + 5;
+                        while (j < n && (code[j] === ' ' || code[j] === '\t')) j++;
+                        if (code[j] === '(') {
+                            out += '(await __js_input__(';
+                            // Trova la parentesi chiusa corrispondente per chiudere anche la parentesi esterna
+                            let depth = 1;
+                            let k = j + 1;
+                            let s1 = false, s2 = false;
+                            while (k < n && depth > 0) {
+                                const c = code[k];
+                                if (s1) {
+                                    if (c === '\\') { k += 2; continue; }
+                                    if (c === "'") s1 = false;
+                                } else if (s2) {
+                                    if (c === '\\') { k += 2; continue; }
+                                    if (c === '"') s2 = false;
+                                } else {
+                                    if (c === "'") s1 = true;
+                                    else if (c === '"') s2 = true;
+                                    else if (c === '(') depth++;
+                                    else if (c === ')') depth--;
+                                }
+                                k++;
+                            }
+                            out += code.slice(j + 1, k) + ')';
+                            i = k;
+                            continue;
+                        }
+                    }
+                }
+
+                out += ch;
+                i++;
+            }
+
+            // Indenta tutto lo script dentro una coroutine async def __user_main__()
+            // rendendo globali le variabili top-level
+            const indentedBody = out
+                .split('\n')
+                .map(line => '    ' + line)
+                .join('\n');
+
+            return `async def __user_main__():\n${indentedBody}\n\nawait __user_main__()`;
+        }
+
+        /**
+         * Copia il codice Python presente nell'editor negli appunti
          */
         function copyCode() {
             codeEditor.select();
             document.execCommand('copy');
             const copyBtn = document.getElementById('copyBtn');
-            if (copyBtn) {
-                const orig = copyBtn.textContent;
-                copyBtn.textContent = 'Copiato!';
-                setTimeout(() => { copyBtn.textContent = orig; }, 1500);
-            }
+            const originalText = copyBtn.textContent;
+            copyBtn.textContent = 'Copiato!';
+            setTimeout(() => {
+                copyBtn.textContent = originalText;
+            }, 1500);
         }
 
         /**
@@ -417,13 +636,16 @@ class _PyodideHTTPResponse(io.BytesIO):
     def info(self):
         return self.headers
 
-_orig_urlopen = urllib.request.urlopen
+# Salva una sola volta l'originale per evitare ricorsioni infinite al secondo avvio
+if not hasattr(urllib.request, '_true_orig_urlopen'):
+    urllib.request._true_orig_urlopen = urllib.request.urlopen
+
 def _patched_urlopen(url, *args, **kwargs):
     res = _smart_open_url(url)
     if res is not None:
         url_str = url.full_url if hasattr(url, 'full_url') else str(url)
         return _PyodideHTTPResponse(res.getvalue(), url_str)
-    return _orig_urlopen(url, *args, **kwargs)
+    return urllib.request._true_orig_urlopen(url, *args, **kwargs)
 
 urllib.request.urlopen = _patched_urlopen
 
@@ -453,21 +675,39 @@ if 'requests' in sys.modules:
 
 if 'pandas' in sys.modules:
     import pandas as pd
-    _orig_read_csv = pd.read_csv
+    if not hasattr(pd, '_true_orig_read_csv'):
+        pd._true_orig_read_csv = pd.read_csv
     def _patched_read_csv(filepath_or_buffer, *args, **kwargs):
         if isinstance(filepath_or_buffer, str) and filepath_or_buffer.startswith(('http://', 'https://')):
             res = _smart_open_url(filepath_or_buffer)
-            return _orig_read_csv(io.StringIO(res.getvalue()), *args, **kwargs)
-        return _orig_read_csv(filepath_or_buffer, *args, **kwargs)
+            return pd._true_orig_read_csv(io.StringIO(res.getvalue()), *args, **kwargs)
+        return pd._true_orig_read_csv(filepath_or_buffer, *args, **kwargs)
     pd.read_csv = _patched_read_csv
 
-    _orig_read_json = pd.read_json
+    if not hasattr(pd, '_true_orig_read_json'):
+        pd._true_orig_read_json = pd.read_json
     def _patched_read_json(path_or_buf, *args, **kwargs):
         if isinstance(path_or_buf, str) and path_or_buf.startswith(('http://', 'https://')):
             res = _smart_open_url(path_or_buf)
-            return _orig_read_json(io.StringIO(res.getvalue()), *args, **kwargs)
-        return _orig_read_json(path_or_buf, *args, **kwargs)
+            return pd._true_orig_read_json(io.StringIO(res.getvalue()), *args, **kwargs)
+        return pd._true_orig_read_json(path_or_buf, *args, **kwargs)
     pd.read_json = _patched_read_json
+`;
+
+        /**
+         * Ripristina le funzioni originali di urllib/pandas qualora si esegua in modalità normale dopo Fix HTTPS
+         */
+        const PYTHON_RESTORE_NET = `
+import sys
+import urllib.request
+if hasattr(urllib.request, '_true_orig_urlopen'):
+    urllib.request.urlopen = urllib.request._true_orig_urlopen
+if 'pandas' in sys.modules:
+    import pandas as pd
+    if hasattr(pd, '_true_orig_read_csv'):
+        pd.read_csv = pd._true_orig_read_csv
+    if hasattr(pd, '_true_orig_read_json'):
+        pd.read_json = pd._true_orig_read_json
 `;
 
         /**
@@ -528,6 +768,11 @@ if 'pandas' in sys.modules:
                 // Precarica micropip per la gestione di eventuali pacchetti pure-Python
                 await pyodide.loadPackage('micropip');
 
+                // Registra la funzione bridge JavaScript per gestire input() asincrono nella console
+                pyodide.globals.set('__js_input__', async (prompt = '') => {
+                    return await requestUserInput(String(prompt ?? ''));
+                });
+
                 pyodideStatusEl.textContent = 'Runtime: Pyodide v0.26.4 Pronto';
                 pyodideStatusEl.className = 'text-xs text-emerald-400 font-mono';
                 setRunButtonState(true, '▶ Esegui Codice', false);
@@ -583,16 +828,27 @@ if 'pandas' in sys.modules:
                         try { await pyodide.loadPackage('pandas'); } catch (_) {}
                     }
                     await pyodide.runPythonAsync(PYTHON_HTTPS_PATCH);
-                    appendToConsole('[Fix HTTPS] Patch runtime applicato (urllib / requests / pandas).', 'system');
+                } else {
+                    await pyodide.runPythonAsync(PYTHON_RESTORE_NET);
+                }
+
+                // Prepara il codice gestendo eventuali chiamate interattive a input()
+                const preparedCode = transformCodeForAsyncInput(code);
+                if (preparedCode !== code) {
+                    appendToConsole('[Input Interattivo] Rilevato input(): usa la barra in basso nella console per rispondere.', 'system');
                 }
 
                 // Esegue il codice Python in modo asincrono
-                await pyodide.runPythonAsync(code);
+                await pyodide.runPythonAsync(preparedCode);
                 appendToConsole('--- Esecuzione completata con successo ---', 'system');
             } catch (err) {
                 appendToConsole(err.toString(), 'stderr');
                 appendToConsole('--- Esecuzione terminata con errori ---', 'system');
             } finally {
+                // Nasconde eventuale barra input rimasta aperta in caso di errore/interruzione
+                const inputBar = document.getElementById('consoleInputBar');
+                if (inputBar) inputBar.classList.add('hidden');
+                pendingStdinResolver = null;
                 setRunButtonState(true, '▶ Esegui Codice', false);
             }
         }
