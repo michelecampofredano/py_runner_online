@@ -12,53 +12,70 @@
 </head>
 <body>
 
-    <div id="output">Caricamento ambiente Python...</div>
+    <div id="output">Caricamento Python e Pandas (può richiedere qualche secondo)...</div>
+
+    <!-- Precarica pandas nell'ambiente browser -->
+    <py-config>
+        packages = ["pandas"]
+    </py-config>
 
     <script type="py">
-        import sys, io, urllib.request
+        import sys, io, traceback, urllib.request
+        import pandas as pd
         from js import window, XMLHttpRequest
         from pyscript import display
 
-        # 1. PATCH PER URLLIB: Permette agli script esterni di usare urlopen() con HTTPS nel browser
-        class BrowserResponse:
-            def __init__(self, text):
-                self._bytes = text.encode('utf-8')
-            def read(self):
-                return self._bytes
-            def __enter__(self):
-                return self
-            def __exit__(self, *args):
-                pass
-
-        def custom_urlopen(url, *args, **kwargs):
-            url_str = url.full_url if hasattr(url, 'full_url') else str(url)
-            xhr = XMLHttpRequest.new()
-            xhr.open("GET", url_str, False) # Richiesta sincrona per compatibilità con urllib
-            xhr.send(None)
-            if xhr.status == 200:
-                return BrowserResponse(xhr.responseText)
-            raise Exception(f"Errore HTTP {xhr.status} nel caricamento di {url_str}")
-
-        urllib.request.urlopen = custom_urlopen
-
-        # 2. LEGGE IL LINK RAW DALL'URL DELLA PAGINA (?script=...)
-        params = window.URLSearchParams.new(window.location.search)
-        raw_url = params.get("script")
-
-        # URL di default se non viene passato alcun parametro
-        if not raw_url:
-            raw_url = "https://githubusercontent.com"
-
-        # 3. SCARICA ED ESEGUE IL CODICE PYTHON ESTERNO
         output_buffer = io.StringIO()
-        sys.stdout = output_buffer # Cattura tutti i print() dello script
+        sys.stdout = output_buffer
 
         try:
+            # 1. PATCH URLLIB: Permette urlopen() con HTTPS nel browser
+            class BrowserResponse:
+                def __init__(self, text):
+                    self._bytes = text.encode('utf-8')
+                def read(self):
+                    return self._bytes
+                def __enter__(self):
+                    return self
+                def __exit__(self, *args):
+                    pass
+
+            def custom_urlopen(url, *args, **kwargs):
+                url_str = url.full_url if hasattr(url, 'full_url') else str(url)
+                xhr = XMLHttpRequest.new()
+                xhr.open("GET", url_str, False)
+                xhr.send(None)
+                if xhr.status == 200:
+                    return BrowserResponse(xhr.responseText)
+                raise Exception(f"Errore HTTP {xhr.status} su {url_str}")
+
+            urllib.request.urlopen = custom_urlopen
+
+            # 2. PATCH PANDAS: Fa funzionare pd.read_csv(url) e int(Series)
+            orig_read_csv = pd.read_csv
+            def custom_read_csv(filepath_or_buffer, *args, **kwargs):
+                if isinstance(filepath_or_buffer, str) and filepath_or_buffer.startswith("http"):
+                    csv_text = custom_urlopen(filepath_or_buffer).read().decode('utf-8')
+                    return orig_read_csv(io.StringIO(csv_text), *args, **kwargs)
+                return orig_read_csv(filepath_or_buffer, *args, **kwargs)
+
+            pd.read_csv = custom_read_csv
+            pd.Series.__int__ = lambda self: int(self.iloc[0])
+
+            # 3. LEGGE IL LINK RAW (?script=...) O USA IL TUO DEFAULT
+            params = window.URLSearchParams.new(window.location.search)
+            raw_url = params.get("script")
+            if not raw_url:
+                raw_url = "https://raw.githubusercontent.com/michelecampofredano/bollettino_covid_giornaliero/refs/heads/main/bollettino_covid.py"
+
+            # 4. SCARICA ED ESEGUE LO SCRIPT
             codice_esterno = custom_urlopen(raw_url).read().decode('utf-8')
             exec(codice_esterno, {"__name__": "__main__"})
+            
             display(output_buffer.getvalue(), target="output", append=False)
-        except Exception as e:
-            display(f"Errore durante l'esecuzione:\n{e}\n\nOutput parziale:\n{output_buffer.getvalue()}", target="output", append=False)
+
+        except Exception:
+            display(f"ERRORE:\n{traceback.format_exc()}\n\nOUTPUT PARZIALE:\n{output_buffer.getvalue()}", target="output", append=False)
     </script>
 
 </body>
