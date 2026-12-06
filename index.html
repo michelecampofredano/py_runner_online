@@ -38,10 +38,10 @@
         }
     </script>
 </head>
-<body class="bg-vscode-bg text-neutral-200 font-sans h-screen flex flex-col p-3 sm:p-4 overflow-hidden select-none">
+<body class="bg-vscode-bg text-neutral-200 font-sans min-h-screen lg:h-screen flex flex-col p-3 sm:p-4 lg:overflow-hidden select-none">
 
     <!-- Barra superiore di controllo -->
-    <header class="bg-vscode-panel border border-vscode-border rounded-lg p-3 mb-3 flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 shadow-lg shrink-0">
+    <header id="topHeader" class="bg-vscode-panel border border-vscode-border rounded-lg p-3 mb-3 flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 shadow-lg shrink-0">
         <div class="flex items-center gap-2 flex-1 min-w-0">
             <span class="bg-vscode-accent/20 text-blue-400 border border-blue-500/30 px-2.5 py-1.5 rounded-md text-xs font-semibold tracking-wide shrink-0 hidden sm:inline-block">
                 PYTHON 3.12
@@ -66,12 +66,22 @@
 
             <button 
                 id="runBtn" 
-                onclick="runCode()" 
+                onclick="runCode(false)" 
                 disabled
                 class="flex-1 sm:flex-none bg-vscode-accent hover:bg-vscode-accentHover disabled:bg-neutral-700 disabled:text-neutral-400 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-xs sm:text-sm px-4 py-2 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
             >
                 <span id="runSpinner" class="animate-spin inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full"></span>
                 <span id="runBtnText">Caricamento Python...</span>
+            </button>
+
+            <button 
+                id="runFixBtn" 
+                onclick="runCode(true)" 
+                disabled
+                title="Esegue intercettando le chiamate HTTPS/HTTP (urllib, requests, pandas) tramite browser e proxy CORS automatico"
+                class="flex-1 sm:flex-none bg-amber-600 hover:bg-amber-500 disabled:bg-neutral-700 disabled:text-neutral-400 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1 shadow-sm"
+            >
+                <span>⚡ Fix HTTPS</span>
             </button>
 
             <button 
@@ -131,27 +141,82 @@
 
     </main>
 
+    <!-- Sezione Generatore Iframe Embeddabile -->
+    <section id="embedSection" class="bg-vscode-panel border border-vscode-border rounded-lg p-3 mt-3 shadow-lg shrink-0">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                <span class="text-xs sm:text-sm font-semibold text-neutral-200">Incorpora in un sito web (Embed Iframe)</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <label class="flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer bg-vscode-bg px-2.5 py-1.5 rounded border border-vscode-border">
+                    <input type="checkbox" id="embedAutoRun" class="rounded accent-blue-500 cursor-pointer">
+                    <span>Avvio automatico</span>
+                </label>
+                <label class="flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer bg-vscode-bg px-2.5 py-1.5 rounded border border-vscode-border">
+                    <input type="checkbox" id="embedFixHttps" checked class="rounded accent-amber-500 cursor-pointer">
+                    <span>Attiva Fix HTTPS</span>
+                </label>
+                <button 
+                    onclick="generateIframeCode()" 
+                    class="bg-vscode-accent hover:bg-vscode-accentHover active:scale-[0.98] text-white font-semibold text-xs px-3.5 py-1.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
+                >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    Genera Codice Iframe
+                </button>
+            </div>
+        </div>
+
+        <!-- Box risultato codice iframe (visibile dopo il click su Genera) -->
+        <div id="iframeOutputBox" class="hidden mt-2.5 pt-2.5 border-t border-vscode-border flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <input 
+                type="text" 
+                id="iframeCodeOutput" 
+                readonly 
+                class="flex-1 bg-vscode-console border border-vscode-border rounded px-3 py-1.5 text-xs font-mono text-emerald-400 select-all focus:outline-none"
+            >
+            <button 
+                onclick="copyIframeCode()" 
+                id="copyIframeBtn"
+                class="bg-neutral-700 hover:bg-neutral-600 text-white font-medium text-xs px-3 py-1.5 rounded transition-colors cursor-pointer shrink-0"
+            >
+                Copia HTML
+            </button>
+        </div>
+    </section>
+
+    <!-- Footer con crediti e link al repository GitHub -->
+    <footer id="pageFooter" class="mt-2.5 pt-1 text-center text-xs text-neutral-400 shrink-0 select-text">
+        sito ideato e di proprietà di <strong class="text-neutral-200 font-semibold">Michele C.</strong> 
+        (visita il progetto su github: 
+        <a 
+            href="https://github.com/michelecampofredano/py_runner_online" 
+            target="_blank" 
+            rel="noopener noreferrer" 
+            class="text-blue-400 hover:text-blue-300 underline underline-offset-2 transition-colors"
+        >https://github.com/michelecampofredano/py_runner_online</a>)
+    </footer>
+
     <script>
         let pyodide = null;
         const consoleEl = document.getElementById('console');
         const codeEditor = document.getElementById('codeEditor');
         const runBtn = document.getElementById('runBtn');
+        const runFixBtn = document.getElementById('runFixBtn');
         const runBtnText = document.getElementById('runBtnText');
         const runSpinner = document.getElementById('runSpinner');
         const statusEl = document.getElementById('scriptStatus');
         const pyodideStatusEl = document.getElementById('pyodideStatus');
 
         /**
-         * Aggiunge una riga di testo nella console HTML
-         * @param {string} text - Testo da stampare
-         * @param {string} type - 'stdout', 'stderr', o 'system'
+         * Scrive una riga nella console HTML con formattazione in base al tipo
          */
         function appendToConsole(text, type = 'stdout') {
             const line = document.createElement('div');
             if (type === 'stderr') {
                 line.className = 'text-red-400';
             } else if (type === 'system') {
-                line.className = 'text-blue-400 italic my-1';
+                line.className = 'text-amber-400/90 italic my-1';
             } else {
                 line.className = 'text-neutral-200';
             }
@@ -161,59 +226,90 @@
         }
 
         /**
-         * Svuota completamente la console di output
+         * Svuota la console di output
          */
         function clearConsole() {
             consoleEl.innerHTML = '';
         }
 
         /**
-         * Copia il codice dall'editor negli appunti usando execCommand
+         * Copia il codice presente nell'editor negli appunti
          */
         function copyCode() {
-            const copyBtn = document.getElementById('copyBtn');
             codeEditor.select();
-            try {
-                document.execCommand('copy');
-                copyBtn.textContent = 'Copiato!';
-                copyBtn.classList.add('text-emerald-400');
-                setTimeout(() => {
-                    copyBtn.textContent = 'Copia';
-                    copyBtn.classList.remove('text-emerald-400');
-                }, 1500);
-            } catch (err) {
-                appendToConsole('Impossibile copiare il codice: ' + err, 'stderr');
-            }
-            window.getSelection().removeAllRanges();
+            document.execCommand('copy');
+            const copyBtn = document.getElementById('copyBtn');
+            const originalText = copyBtn.textContent;
+            copyBtn.textContent = 'Copiato!';
+            setTimeout(() => { copyBtn.textContent = originalText; }, 1500);
         }
 
         /**
-         * Converte automaticamente un link GitHub standard (/blob/) nel rispettivo link raw
+         * Genera il tag <iframe> embeddabile con l'URL dello script corrente e le opzioni scelte
+         */
+        function generateIframeCode() {
+            const scriptUrl = document.getElementById('urlInput').value.trim();
+            const autoRun = document.getElementById('embedAutoRun').checked;
+            const fixHttps = document.getElementById('embedFixHttps').checked;
+
+            // Determina l'URL base della pagina pubblicata (con fallback alla GitHub Page del progetto se aperto in locale/preview)
+            let baseUrl = window.location.href.split('?')[0].split('#')[0];
+            if (baseUrl.startsWith('about:') || baseUrl.startsWith('blob:') || baseUrl.startsWith('file:')) {
+                baseUrl = 'https://michelecampofredano.github.io/py_runner_online/';
+            }
+
+            const params = new URLSearchParams();
+            params.set('embed', '1');
+            if (scriptUrl) params.set('script', scriptUrl);
+            if (autoRun) params.set('autorun', '1');
+            if (fixHttps) params.set('fixhttps', '1');
+
+            const fullEmbedUrl = `${baseUrl}?${params.toString()}`;
+            const iframeHtml = `<iframe src="${fullEmbedUrl}" width="100%" height="600" style="border:1px solid #3c3c3c; border-radius:8px;" loading="lazy" title="Python Runner Online"></iframe>`;
+
+            const outputBox = document.getElementById('iframeOutputBox');
+            const outputInput = document.getElementById('iframeCodeOutput');
+            outputInput.value = iframeHtml;
+            outputBox.classList.remove('hidden');
+        }
+
+        /**
+         * Copia il codice HTML dell'iframe generato negli appunti
+         */
+        function copyIframeCode() {
+            const outputInput = document.getElementById('iframeCodeOutput');
+            outputInput.select();
+            document.execCommand('copy');
+            const btn = document.getElementById('copyIframeBtn');
+            const orig = btn.textContent;
+            btn.textContent = 'Copiato!';
+            setTimeout(() => { btn.textContent = orig; }, 1500);
+        }
+
+        /**
+         * Converte un link GitHub standard (/blob/) nel corrispettivo URL raw
          */
         function toRawGitHubUrl(url) {
-            if (url.includes('github.com') && url.includes('/blob/')) {
-                return url
-                    .replace('github.com', 'raw.githubusercontent.com')
-                    .replace('/blob/', '/');
-            }
-            return url;
+            return url
+                .replace('https://github.com/', 'https://raw.githubusercontent.com/')
+                .replace('/blob/', '/');
         }
 
         /**
-         * Scarica il codice sorgente Python dall'URL specificato
+         * Scarica il file Python dall'URL inserito nella barra superiore
          */
         async function loadFromUrl() {
             const inputUrl = document.getElementById('urlInput').value.trim();
             if (!inputUrl) return;
 
             const rawUrl = toRawGitHubUrl(inputUrl);
-            statusEl.textContent = 'Scaricamento codice...';
+            statusEl.textContent = 'Scaricamento...';
             statusEl.className = 'text-xs font-medium text-amber-400';
 
             try {
                 const response = await fetch(rawUrl);
                 if (!response.ok) {
-                    throw new Error(`Errore HTTP ${response.status} (${response.statusText})`);
+                    throw new Error(`HTTP ${response.status} - Impossibile recuperare il file`);
                 }
                 const code = await response.text();
                 codeEditor.value = code;
@@ -222,15 +318,16 @@
             } catch (err) {
                 statusEl.textContent = 'Errore caricamento';
                 statusEl.className = 'text-xs font-medium text-red-400';
-                appendToConsole(`[Errore Fetch] Impossibile scaricare lo script da:\n${rawUrl}\nDettaglio: ${err.message}`, 'stderr');
+                appendToConsole(`[Errore URL] ${err.message}`, 'stderr');
             }
         }
 
         /**
-         * Aggiorna lo stato visivo del pulsante Esegui
+         * Aggiorna lo stato visivo dei pulsanti Esegui
          */
         function setRunButtonState(isReady, label, isRunning = false) {
             runBtn.disabled = !isReady;
+            runFixBtn.disabled = !isReady;
             runBtnText.textContent = label;
             if (isRunning || !isReady) {
                 runSpinner.classList.remove('hidden');
@@ -240,11 +337,127 @@
         }
 
         /**
+         * Script Python di monkey-patching realtime per abilitare chiamate HTTPS/HTTP
+         * su Pyodide (risolve errori socket/SSL di urllib/requests e blocchi CORS)
+         */
+        const PYTHON_HTTPS_PATCH = `
+import io
+import sys
+import urllib.parse
+import urllib.request
+from pyodide.http import open_url
+
+def _smart_open_url(url):
+    url_str = url.full_url if hasattr(url, 'full_url') else str(url)
+    if not url_str.startswith(('http://', 'https://')):
+        return None
+    try:
+        return open_url(url_str)
+    except Exception as first_err:
+        print(f"[Fix HTTPS] Riprovo via proxy CORS per: {url_str}")
+        encoded = urllib.parse.quote(url_str, safe='')
+        proxies = [
+            f"https://corsproxy.io/?{encoded}",
+            f"https://api.allorigins.win/raw?url={encoded}"
+        ]
+        last_err = first_err
+        for proxy_url in proxies:
+            try:
+                return open_url(proxy_url)
+            except Exception as e:
+                last_err = e
+        raise RuntimeError(f"Impossibile raggiungere {url_str} anche via proxy CORS: {last_err}")
+
+class _PyodideHTTPResponse(io.BytesIO):
+    def __init__(self, text_data, url=""):
+        super().__init__(text_data.encode('utf-8'))
+        self.url = url
+        self.status = 200
+        self.code = 200
+        self.headers = {'Content-Type': 'text/plain; charset=utf-8'}
+    def getcode(self):
+        return 200
+    def geturl(self):
+        return self.url
+    def info(self):
+        return self.headers
+
+_orig_urlopen = urllib.request.urlopen
+def _patched_urlopen(url, *args, **kwargs):
+    res = _smart_open_url(url)
+    if res is not None:
+        url_str = url.full_url if hasattr(url, 'full_url') else str(url)
+        return _PyodideHTTPResponse(res.getvalue(), url_str)
+    return _orig_urlopen(url, *args, **kwargs)
+
+urllib.request.urlopen = _patched_urlopen
+
+# Patch dinamico per requests e pandas se presenti
+if 'requests' in sys.modules:
+    import requests
+    class _FakeRequestsResponse:
+        def __init__(self, text_data, url):
+            self.text = text_data
+            self.content = text_data.encode('utf-8')
+            self.status_code = 200
+            self.ok = True
+            self.url = url
+            self.headers = {}
+        def raise_for_status(self):
+            pass
+        def json(self):
+            import json
+            return json.loads(self.text)
+
+    def _patched_requests_get(url, *args, **kwargs):
+        res = _smart_open_url(url)
+        return _FakeRequestsResponse(res.getvalue(), str(url))
+
+    requests.get = _patched_requests_get
+    requests.Session.get = lambda self, url, *a, **kw: _patched_requests_get(url, *a, **kw)
+
+if 'pandas' in sys.modules:
+    import pandas as pd
+    _orig_read_csv = pd.read_csv
+    def _patched_read_csv(filepath_or_buffer, *args, **kwargs):
+        if isinstance(filepath_or_buffer, str) and filepath_or_buffer.startswith(('http://', 'https://')):
+            res = _smart_open_url(filepath_or_buffer)
+            return _orig_read_csv(io.StringIO(res.getvalue()), *args, **kwargs)
+        return _orig_read_csv(filepath_or_buffer, *args, **kwargs)
+    pd.read_csv = _patched_read_csv
+
+    _orig_read_json = pd.read_json
+    def _patched_read_json(path_or_buf, *args, **kwargs):
+        if isinstance(path_or_buf, str) and path_or_buf.startswith(('http://', 'https://')):
+            res = _smart_open_url(path_or_buf)
+            return _orig_read_json(io.StringIO(res.getvalue()), *args, **kwargs)
+        return _orig_read_json(path_or_buf, *args, **kwargs)
+    pd.read_json = _patched_read_json
+`;
+
+        /**
          * Inizializza l'ambiente Pyodide all'avvio della pagina
          */
         async function init() {
-            // Avvia subito il caricamento dello script predefinito in parallelo
-            loadFromUrl();
+            // Controlla eventuali parametri URL (es. modalità embed, script personalizzato, autorun)
+            const urlParams = new URLSearchParams(window.location.search);
+            const customScript = urlParams.get('script');
+            const isEmbed = urlParams.get('embed') === '1';
+            const autoRun = urlParams.get('autorun') === '1';
+            const fixHttpsParam = urlParams.get('fixhttps') === '1';
+
+            if (customScript) {
+                document.getElementById('urlInput').value = customScript;
+            }
+
+            // Se aperto dentro un iframe (?embed=1), nasconde la sezione generatore iframe per pulizia visiva
+            if (isEmbed) {
+                const embedSection = document.getElementById('embedSection');
+                if (embedSection) embedSection.classList.add('hidden');
+            }
+
+            // Avvia subito il caricamento dello script predefinito (o personalizzato da URL) in parallelo
+            const loadPromise = loadFromUrl();
 
             try {
                 pyodide = await loadPyodide({
@@ -259,6 +472,12 @@
                 pyodideStatusEl.className = 'text-xs text-emerald-400 font-mono';
                 setRunButtonState(true, '▶ Esegui Codice', false);
                 appendToConsole('Ambiente Python (WebAssembly) inizializzato e pronto.', 'system');
+
+                // Se impostato autorun=1 nell'iframe, avvia lo script non appena caricato
+                if (autoRun) {
+                    await loadPromise;
+                    runCode(fixHttpsParam);
+                }
             } catch (err) {
                 pyodideStatusEl.textContent = 'Runtime: Errore';
                 pyodideStatusEl.className = 'text-xs text-red-400 font-mono';
@@ -270,8 +489,9 @@
 
         /**
          * Analizza le dipendenze ed esegue il codice presente nell'editor
+         * @param {boolean} useHttpsFix - Se true, inietta il patch realtime per chiamate HTTPS/CORS
          */
-        async function runCode() {
+        async function runCode(useHttpsFix = false) {
             if (!pyodide) return;
             const code = codeEditor.value;
             if (!code.trim()) {
@@ -280,7 +500,12 @@
             }
 
             setRunButtonState(false, 'Esecuzione in corso...', true);
-            appendToConsole('--- Avvio esecuzione script ---', 'system');
+            appendToConsole(
+                useHttpsFix 
+                    ? '--- Avvio esecuzione script (Modalità Fix HTTPS/CORS attiva) ---' 
+                    : '--- Avvio esecuzione script ---', 
+                'system'
+            );
 
             try {
                 // Rileva ed installa automaticamente i pacchetti importati supportati da Pyodide
@@ -288,6 +513,18 @@
                     messageCallback: (msg) => appendToConsole(`[Pacchetti] ${msg}`, 'system'),
                     errorCallback: (err) => appendToConsole(`[Avviso Pacchetti] ${err}`, 'stderr')
                 });
+
+                // Se richiesta la modalità Fix HTTPS, carica le librerie di rete rilevate ed applica il monkey-patch
+                if (useHttpsFix) {
+                    if (/\brequests\b/.test(code)) {
+                        try { await pyodide.loadPackage('requests'); } catch (_) {}
+                    }
+                    if (/\bpandas\b/.test(code)) {
+                        try { await pyodide.loadPackage('pandas'); } catch (_) {}
+                    }
+                    await pyodide.runPythonAsync(PYTHON_HTTPS_PATCH);
+                    appendToConsole('[Fix HTTPS] Patch runtime applicato (urllib / requests / pandas).', 'system');
+                }
 
                 // Esegue il codice Python in modo asincrono
                 await pyodide.runPythonAsync(code);
