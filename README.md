@@ -98,3 +98,5 @@ Il progetto è composto da un **singolo file (`index.html`)** privo di dipendenz
 * **Repository GitHub:** <https://github.com/michelecampofredano/py_runner_online>
 
 * **Demo Live:** <https://michelecampofredano.github.io/py_runner_online/>
+
+* * **Portfolio dell'autore:** <https://michelecampofredano.github.io/michelecampofredano/>
