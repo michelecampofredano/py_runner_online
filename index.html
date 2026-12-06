@@ -3,9 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Python Raw Runner & Console</title>
+    <title>Python Raw Runner IDE</title>
+    
+    <!-- PyScript -->
     <link rel="stylesheet" href="https://pyscript.net">
     <script type="module" src="https://pyscript.net"></script>
+    
+    <!-- CodeMirror (Syntax Highlighting + Numeri di riga) -->
+    <link rel="stylesheet" href="https://cloudflare.com">
+    <link rel="stylesheet" href="https://cloudflare.com">
+    <script src="https://cloudflare.com"></script>
+    <script src="https://cloudflare.com"></script>
+
     <style>
         * { box-sizing: border-box; }
         body {
@@ -13,37 +22,65 @@
             background: #121212;
             color: #e0e0e0;
             margin: 0;
-            padding: 15px;
+            padding: 12px;
             display: flex;
             flex-direction: column;
             height: 100vh;
+            gap: 10px;
         }
         header {
             display: flex;
-            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
             align-items: center;
             background: #1e1e1e;
-            padding: 10px 15px;
+            padding: 10px 14px;
             border-radius: 6px;
-            margin-bottom: 12px;
             border: 1px solid #333;
         }
-        .title { font-weight: bold; font-size: 15px; color: #61dafb; }
-        .controls { display: flex; gap: 10px; }
+        .title {
+            font-weight: bold;
+            font-size: 15px;
+            color: #61dafb;
+            white-space: nowrap;
+        }
+        .url-bar {
+            display: flex;
+            flex: 1;
+            min-width: 240px;
+            gap: 6px;
+        }
+        input#url-input {
+            flex: 1;
+            background: #121212;
+            color: #d4d4d4;
+            border: 1px solid #444;
+            border-radius: 4px;
+            padding: 7px 10px;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            outline: none;
+        }
+        input#url-input:focus { border-color: #61dafb; }
+        .controls { display: flex; gap: 8px; }
         button {
             background: #28a745;
             color: white;
             border: none;
-            padding: 8px 16px;
+            padding: 7px 14px;
             border-radius: 4px;
             cursor: pointer;
             font-weight: bold;
             font-size: 13px;
+            white-space: nowrap;
         }
         button:hover { background: #218838; }
         button:disabled { background: #555; cursor: not-allowed; }
+        button.load-btn { background: #007acc; }
+        button.load-btn:hover { background: #0062a3; }
         button.secondary { background: #444; }
         button.secondary:hover { background: #555; }
+        
         .workspace {
             display: flex;
             flex: 1;
@@ -61,25 +98,25 @@
         }
         .panel-header {
             background: #252526;
-            padding: 8px 12px;
-            font-size: 12px;
+            padding: 7px 12px;
+            font-size: 11px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
             color: #aaa;
             border-bottom: 1px solid #333;
         }
-        textarea#editor {
+        .editor-wrapper {
             flex: 1;
-            width: 100%;
-            background: #1e1e1e;
-            color: #9cdcfe;
+            position: relative;
+            min-height: 0;
+        }
+        .CodeMirror {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            height: 100% !important;
             font-family: 'Consolas', 'Courier New', monospace;
             font-size: 13px;
             line-height: 1.5;
-            border: none;
-            padding: 12px;
-            resize: none;
-            outline: none;
         }
         pre#console {
             flex: 1;
@@ -101,17 +138,23 @@
 <body>
 
     <header>
-        <span class="title">🐍 Python Web Runner</span>
+        <span class="title">🐍 Python IDE</span>
+        <div class="url-bar">
+            <input type="text" id="url-input" placeholder="Incolla qui un link raw di GitHub (.py)...">
+            <button id="load-btn" class="load-btn" disabled>Carica</button>
+        </div>
         <div class="controls">
             <button id="run-btn" disabled>⏳ Caricamento Python...</button>
-            <button id="clear-btn" class="secondary">Pulisci Console</button>
+            <button id="clear-btn" class="secondary">Pulisci</button>
         </div>
     </header>
 
     <div class="workspace">
         <div class="panel">
-            <div class="panel-header">Codice Sorgente (Modificabile)</div>
-            <textarea id="editor" spellcheck="false">Caricamento codice dal link raw...</textarea>
+            <div class="panel-header">Editor Python (Modificabile)</div>
+            <div class="editor-wrapper">
+                <textarea id="editor"># Caricamento codice in corso...</textarea>
+            </div>
         </div>
         <div class="panel">
             <div class="panel-header">Console di Output</div>
@@ -119,14 +162,29 @@
         </div>
     </div>
 
+    <!-- Inizializzazione CodeMirror -->
+    <script>
+        window.pyEditor = CodeMirror.fromTextArea(document.getElementById("editor"), {
+            mode: "python",
+            theme: "dracula",
+            lineNumbers: true,
+            indentUnit: 4,
+            tabSize: 4,
+            indentWithTabs: false,
+            matchBrackets: true
+        });
+    </script>
+
+    <!-- Motore PyScript -->
     <script type="py" config='{"packages":["pandas"]}'>
         import sys, io, traceback, urllib.request
         import pandas as pd
         from pyodide.ffi import create_proxy
         from js import window, document, XMLHttpRequest
 
-        editor = document.getElementById("editor")
         console = document.getElementById("console")
+        url_input = document.getElementById("url-input")
+        load_btn = document.getElementById("load-btn")
         run_btn = document.getElementById("run-btn")
         clear_btn = document.getElementById("clear-btn")
 
@@ -162,41 +220,57 @@
         pd.read_csv = custom_read_csv
         pd.Series.__int__ = lambda self: int(self.iloc[0])
 
-        # 2. FUNZIONE PER ESEGUIRE IL CODICE NELL'EDITOR
+        # 2. FUNZIONI DI ESECUZIONE E CARICAMENTO
         def esegui_codice(event=None):
             console.innerText = "Esecuzione in corso...\n"
             output_buffer = io.StringIO()
             sys.stdout = output_buffer
             try:
-                codice = editor.value
+                codice = window.pyEditor.getValue()
                 exec(codice, {"__name__": "__main__"})
                 console.innerText = output_buffer.getvalue()
             except Exception:
                 console.innerText = f"{output_buffer.getvalue()}\n--- ERRORE ---\n{traceback.format_exc()}"
 
+        def carica_da_url(event=None):
+            target_url = url_input.value.strip()
+            if not target_url:
+                return
+            console.innerText = f"Download dello script da:\n{target_url}\n"
+            try:
+                codice_scaricato = custom_urlopen(target_url).read().decode('utf-8')
+                window.pyEditor.setValue(codice_scaricato)
+                esegui_codice()
+            except Exception as e:
+                window.pyEditor.setValue(f"# Impossibile scaricare il file da:\n# {target_url}\n# Errore: {e}")
+                console.innerText = f"Errore nel caricamento:\n{e}"
+
+        def gestisci_invio(event):
+            if event.key == "Enter":
+                carica_da_url()
+
         def pulisci_console(event=None):
             console.innerText = ""
 
-        # 3. CARICAMENTO AUTOMATICO DELLO SCRIPT ALL'AVVIO
+        # 3. AVVIO INIZIALE E COLLEGAMENTO PULSANTI
         params = window.URLSearchParams.new(window.location.search)
         raw_url = params.get("script")
         if not raw_url:
             raw_url = "https://githubusercontent.com"
 
-        try:
-            codice_scaricato = custom_urlopen(raw_url).read().decode('utf-8')
-            editor.value = codice_scaricato
-            run_btn.disabled = False
-            run_btn.innerText = "▶ Esegui Script"
-            run_btn.addEventListener("click", create_proxy(esegui_codice))
-            clear_btn.addEventListener("click", create_proxy(pulisci_console))
-            esegui_codice()
-        except Exception as e:
-            editor.value = f"# Impossibile scaricare il file da:\n# {raw_url}\n# Errore: {e}"
-            console.innerText = f"Errore nel caricamento iniziale:\n{e}"
-            run_btn.disabled = False
-            run_btn.innerText = "▶ Esegui Script"
-            run_btn.addEventListener("click", create_proxy(esegui_codice))
+        url_input.value = raw_url
+
+        load_btn.disabled = False
+        run_btn.disabled = False
+        run_btn.innerText = "▶ Esegui"
+
+        load_btn.addEventListener("click", create_proxy(carica_da_url))
+        url_input.addEventListener("keypress", create_proxy(gestisci_invio))
+        run_btn.addEventListener("click", create_proxy(esegui_codice))
+        clear_btn.addEventListener("click", create_proxy(pulisci_console))
+
+        # Carica ed esegue automaticamente lo script iniziale
+        carica_da_url()
     </script>
 
 </body>
