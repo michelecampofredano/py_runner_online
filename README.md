@@ -93,7 +93,7 @@ Il progetto è composto da un **singolo file (`index.html`)** privo di dipendenz
 
 
 ## 📈Ⓡ  Versione R
-**Prova anche la versione R:**<https://github.com/michelecampofredano/py_runner_online/blob/main/r_runner_online/README.md>
+**Prova anche la versione R:** <https://github.com/michelecampofredano/py_runner_online/blob/main/r_runner_online/README.md>
 
 ## 👤 Autore e Repository
 
