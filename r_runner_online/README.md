@@ -3,7 +3,7 @@
 Ambiente interattivo per eseguire codice **R** direttamente nel browser tramite **webR (WebAssembly)**, senza necessità di un server backend dedicato. Permette di eseguire script, installare pacchetti CRAN/webR (come `igraph`) e visualizzare sia l'output testuale sia i grafici generati su `<canvas>`.
 
 🔗 **Pagina online (Demo / App):**  
-[https://michelecampofredano.github.io/py_runner_online/r_runner_online/index.html](https://michelecampofredano.github.io/py_runner_online/r_runner_online/index.html)
+[https://michelecampofredano.github.io/py_runner_online/r_runner_online](https://michelecampofredano.github.io/py_runner_online/r_runner_online)
 
 ---
 
