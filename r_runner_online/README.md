@@ -53,3 +53,13 @@ Per mostrare solo l'output e il pulsante di esecuzione all'interno di un articol
 1. Attendi che l'indicatore in alto diventi **webR connesso e pronto**.
 2. Scrivi `igraph` nel campo *Pacchetto* in alto e clicca su **Installa pacchetto**.
 3. Carica il pacchetto nel tuo codice con `library(igraph)` ed esegui lo script (`▶ Esegui` oppure `Ctrl + Invio`).
+
+## 👤 Autore e Repository
+
+* **Ideato e sviluppato da:** Michele C.
+
+* **Repository GitHub:** <https://github.com/michelecampofredano/py_runner_online/r_runner_online>
+
+* **Demo Live:** <https://michelecampofredano.github.io/py_runner_online/r_runner_online>
+
+* **Portfolio dell'autore:** <https://michelecampofredano.github.io/michele.campofredano/>
