@@ -58,8 +58,8 @@ Per mostrare solo l'output e il pulsante di esecuzione all'interno di un articol
 
 * **Ideato e sviluppato da:** Michele C.
 
-* **Repository GitHub:** <https://github.com/michelecampofredano/py_runner_online/r_runner_online>
+* **Repository GitHub:** <https://github.com/michelecampofredano/py_runner_online/blob/main/r_runner_online>
 
-* **Demo Live:** <https://michelecampofredano.github.io/py_runner_online/r_runner_online>
+* **Demo Live:** <https://michelecampofredano.github.io/py_runner_online/r_runner_online/>
 
 * **Portfolio dell'autore:** <https://michelecampofredano.github.io/michele.campofredano/>
