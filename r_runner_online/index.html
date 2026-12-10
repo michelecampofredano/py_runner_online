@@ -3,897 +3,688 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>R Runner Online — Editor &amp; Anteprima Live</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>R Runner Online (webR)</title>
   <style>
-    /* Stili personalizzati per editor, numerazione righe sincronizzata e layout responsive */
-    body {
-      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-dark: #0b1120;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    .font-mono-code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-    }
-    .line-numbers {
-      line-height: 1.55;
-      font-size: 13px;
-      user-select: none;
-      overflow: hidden;
-      white-space: pre;
-    }
-    .code-textarea {
-      line-height: 1.55;
-      font-size: 13px;
-      tab-size: 2;
-      white-space: pre;
-      overflow: auto;
-      resize: none;
-    }
-    /* Evita overflow orizzontale complessivo */
+
+    * { box-sizing: border-box; }
+
     html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
       max-width: 100vw;
       overflow-x: hidden;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    body.hidebar header,
+    body.hidebar .source-bar {
+      display: none;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--warn);
+      flex-shrink: 0;
+    }
+    .dot.ready { background: var(--ok); }
+    .dot.error { background: var(--err); }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    input[type="text"] {
+      background: var(--panel-dark);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    .pkg-input { width: 185px; }
+    .url-input { flex: 1; min-width: 220px; }
+
+    button {
+      background: var(--panel-dark);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      color: #ffffff;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .source-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: #131c2e;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.83rem;
+    }
+
+    .source-bar label {
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .embed-fab {
+      display: none;
+      position: fixed;
+      top: 8px;
+      right: 10px;
+      z-index: 30;
+      gap: 6px;
+      align-items: center;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--border);
+      padding: 5px 9px;
+      border-radius: 8px;
+    }
+
+    body.hidebar .embed-fab {
+      display: flex;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      flex: 1;
+      min-height: 0;
+    }
+
+    body.embed main {
+      grid-template-columns: 1fr;
+    }
+
+    body.embed .editor-pane {
+      display: none;
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      border-right: 1px solid var(--border);
+    }
+
+    .pane:last-child { border-right: none; }
+
+    .pane-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 12px;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.65);
+      border-bottom: 1px solid var(--border);
+    }
+
+    textarea#editor {
+      flex: 1;
+      width: 100%;
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 14px;
+      background: var(--panel-dark);
+      color: #e2e8f0;
+      font-family: var(--mono);
+      font-size: 13.5px;
+      line-height: 1.55;
+      tab-size: 2;
+    }
+
+    .output-wrap {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+
+    pre#console {
+      flex: 1;
+      margin: 0;
+      padding: 12px 14px;
+      background: #070c17;
+      color: #e2e8f0;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.5;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .plot-box {
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      padding: 8px;
+      max-height: 56%;
+      overflow: auto;
+    }
+
+    .plot-box.active { display: flex; }
+
+    canvas#plotCanvas {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 6px;
+    }
+
+    .sys { color: var(--accent); }
+    .err { color: var(--err); }
+    .ok { color: var(--ok); }
+
+    @media (max-width: 820px) {
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+      .pane {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
-
-  <!-- Barra superiore principale -->
-  <header class="bg-slate-900 border-b border-slate-800 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-    <div class="flex items-center gap-2.5">
-      <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-400 flex items-center justify-center font-mono-code font-bold text-sm">
-        R
-      </div>
-      <div>
-        <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white">R Runner Online (webR)</h1>
-        <p class="text-xs text-slate-400 hidden sm:block">Editor R + Esecuzione webR / Fallback Interattivo</p>
+<body>
+  <header>
+    <div class="brand">
+      <span>R Runner Online</span>
+      <span class="badge">webR Wasm</span>
+      <div class="status">
+        <span class="dot" id="dot"></span>
+        <span id="statusLabel">Connessione a webR in corso...</span>
       </div>
     </div>
 
-    <!-- Controlli principali -->
-    <div class="flex flex-wrap items-center gap-2">
-      <label class="inline-flex items-center gap-1.5 bg-slate-950 border border-slate-700 px-2.5 py-1.5 rounded-lg text-xs cursor-pointer select-none hover:border-slate-600">
-        <input id="liveToggle" type="checkbox" class="accent-sky-400 rounded cursor-pointer" />
-        <span>Auto-esegui</span>
-      </label>
-
-      <button id="runBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs transition cursor-pointer">
-        ▶ Esegui (Ctrl+Invio)
-      </button>
-
-      <button id="clearEditorBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-medium transition cursor-pointer">
-        Svuota editor
-      </button>
-
-      <button id="copyBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-medium transition cursor-pointer">
-        Copia codice
-      </button>
-
-      <button id="downloadBtn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs transition cursor-pointer">
-        Scarica index.html
-      </button>
+    <div class="controls">
+      <input
+        type="text"
+        id="pkgInput"
+        class="pkg-input"
+        placeholder="Pacchetto (es. igraph)"
+        title="Nome pacchetto CRAN/webR da installare manualmente"
+      />
+      <button id="installBtn" type="button" disabled>Installa pacchetto</button>
+      <button id="clearEditorBtn" type="button">Svuota editor</button>
+      <button id="clearOutputBtn" type="button">Pulisci output</button>
+      <button id="runBtn" type="button" class="primary" disabled>▶ Esegui (Ctrl+Invio)</button>
     </div>
   </header>
 
-  <!-- Barra caricamento rapido script (preset, repository GitHub blob/raw, testo/codice online) -->
-  <section class="bg-slate-900/70 border-b border-slate-800 px-3 sm:px-5 py-2 flex flex-wrap items-center gap-2 text-xs">
-    <span class="text-slate-400 font-medium">Origine script:</span>
-
-    <select id="presetSelect" aria-label="Selettore rapido script" class="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-sky-400">
-      <option value="base_r">Script base R (statistiche e grafico)</option>
-      <option value="igraph_demo">Esempio grafo igraph (anello / rete)</option>
-      <option value="custom_url">Carica da URL esterno...</option>
-    </select>
-
+  <div class="source-bar">
+    <label for="scriptUrlInput">Script online:</label>
     <input
-      id="sourceUrlInput"
       type="text"
-      placeholder="Incolla URL repository GitHub (blob/raw) o URL testo/codice online..."
-      class="flex-1 min-w-[220px] bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 rounded-lg px-3 py-1.5 focus:outline-none focus:border-sky-400"
+      id="scriptUrlInput"
+      class="url-input"
+      placeholder="Incolla URL GitHub (blob o raw) oppure URL di un file/testo R online..."
     />
+    <button id="loadUrlBtn" type="button">Carica da URL</button>
+    <button id="resetExampleBtn" type="button">Ripristina esempio</button>
+  </div>
 
-    <button id="loadUrlBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium transition cursor-pointer">
-      Carica script
-    </button>
+  <div class="embed-fab">
+    <span id="embedLabel" style="font-size:0.75rem; color:#94a3b8;">Connessione...</span>
+    <button id="embedRunBtn" type="button" class="primary" style="padding:3px 9px; font-size:0.78rem;" disabled>▶ Esegui</button>
+  </div>
 
-    <span id="sourceBadge" class="text-sky-300 truncate max-w-xs font-medium">Origine: Script base R</span>
-  </section>
-
-  <!-- Area principale affiancata: Editor a sinistra, Output webR a destra -->
-  <main class="flex-1 grid grid-cols-1 lg:grid-cols-2 min-h-0">
-    <!-- Pannello sinistro: Editor R con numerazione righe sincronizzata -->
-    <section class="flex flex-col border-b lg:border-b-0 lg:border-r border-slate-800 bg-slate-950 min-h-[320px]">
-      <div class="bg-slate-900/90 border-b border-slate-800 px-3.5 py-1.5 flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400">
-        <span>Editor Script R (esegue sempre il testo attuale)</span>
-        <span id="editorStats">Riga 1, Col 1 · 0 righe</span>
+  <main>
+    <section class="pane editor-pane">
+      <div class="pane-header">
+        <span>Editor Script R (esegue sempre il codice attuale)</span>
+        <span id="sourceStatus" style="font-size:0.72rem;">Esempio iniziale</span>
       </div>
+      <textarea id="editor" spellcheck="false"># Esempio in vero R con igraph sulle città italiane
+# 1. Attendi che lo stato in alto diventi "webR connesso e pronto".
+# 2. Per il grafo igraph, scrivi "igraph" in alto e clicca "Installa pacchetto"
+#    (oppure esegui webr::install("igraph")).
 
-      <div class="flex flex-1 min-h-0 overflow-hidden">
-        <div id="lineNumbers" aria-hidden="true" class="line-numbers font-mono-code w-12 py-3 px-2 text-right bg-slate-900/50 text-slate-500 border-r border-slate-800/80">1</div>
-        <textarea
-          id="rEditor"
-          spellcheck="false"
-          autocomplete="off"
-          autocapitalize="off"
-          aria-label="Editor codice R"
-          class="code-textarea font-mono-code flex-1 w-full h-full py-3 px-3.5 bg-transparent text-slate-100 focus:outline-none"
-        ></textarea>
-      </div>
+cat("Versione R attiva:", R.version.string, "\n")
+
+if (requireNamespace("igraph", quietly = TRUE)) {
+  library(igraph)
+
+  archi <- c(
+    "Roma", "Firenze",
+    "Firenze", "Bologna",
+    "Bologna", "Milano",
+    "Milano", "Torino",
+    "Bologna", "Venezia",
+    "Roma", "Napoli"
+  )
+
+  g <- graph(archi, directed = FALSE)
+  dimensioni <- nchar(V(g)$name) * 7 + 16
+
+  cat("Grafo igraph creato -> Città (nodi):", vcount(g), "| Collegamenti (archi):", ecount(g), "\n")
+
+  plot(
+    g,
+    layout = layout_with_kk(g),
+    vertex.label = V(g)$name,
+    vertex.size = dimensioni,
+    vertex.color = "#e3f2fd",
+    vertex.frame.color = "#0284c7",
+    vertex.label.color = "#0f172a",
+    vertex.label.cex = 0.95,
+    edge.color = "#64748b",
+    edge.width = 2,
+    main = "Rete Città Italiane con igraph"
+  )
+} else {
+  cat("Pacchetto 'igraph' non ancora installato manualmente.\n")
+  cat("Scrivi 'igraph' nella barra in alto e clicca 'Installa pacchetto' per disegnare la rete.\n\n")
+
+  citta <- c("Roma", "Milano", "Napoli", "Torino", "Firenze", "Bologna", "Venezia")
+  pop_migliaia <- c(2755, 1371, 913, 848, 362, 390, 250)
+
+  cat("Popolazione media (migliaia):", round(mean(pop_migliaia), 1), "\n")
+  barplot(
+    pop_migliaia,
+    names.arg = citta,
+    col = "#38bdf8",
+    border = "#0284c7",
+    las = 2,
+    ylab = "Abitanti (migliaia)",
+    main = "Città Italiane — Grafico R Base (in attesa di igraph)"
+  )
+}</textarea>
     </section>
 
-    <!-- Pannello destro: Console webR e area grafici -->
-    <section class="flex flex-col bg-slate-950 min-h-[340px]">
-      <!-- Barra stato connessione webR e installazione manuale pacchetti -->
-      <div class="bg-slate-900 border-b border-slate-800 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 text-xs">
-          <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
-          <span id="statusText" class="font-medium text-slate-200">Inizializzazione webR...</span>
-          <button id="reconnectBtn" type="button" class="ml-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-300 cursor-pointer">
-            Riconnetti
-          </button>
-        </div>
-
-        <div class="flex items-center gap-1.5">
-          <input
-            id="pkgInput"
-            type="text"
-            placeholder="Pacchetto (es. igraph)"
-            aria-label="Nome pacchetto CRAN/webR da installare"
-            class="w-36 sm:w-44 bg-slate-950 border border-slate-700 text-slate-100 placeholder-slate-500 rounded-lg px-2.5 py-1 text-xs focus:outline-none focus:border-sky-400"
-          />
-          <button id="installPkgBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-300 text-xs font-medium transition cursor-pointer">
-            Installa pacchetto
-          </button>
-          <button id="clearConsoleBtn" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs transition cursor-pointer">
-            Pulisci output
-          </button>
-        </div>
+    <section class="pane">
+      <div class="pane-header">
+        <span>Output &amp; Grafici R</span>
+        <span style="font-size:0.72rem;">stdout / stderr / canvas</span>
       </div>
-
-      <!-- Pacchetti installati e modalità runtime -->
-      <div class="bg-slate-900/50 border-b border-slate-800/80 px-3.5 py-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-        <span>Pacchetti attivi: <strong id="installedPkgsLabel" class="text-sky-300 font-medium">base, stats, graphics</strong></span>
-        <span id="runtimeModeLabel" class="text-slate-400">Modalità: rilevamento webR...</span>
-      </div>
-
-      <!-- Console di output -->
-      <div class="flex-1 flex flex-col min-h-0 overflow-hidden">
-        <div class="px-3.5 py-1 text-[11px] uppercase tracking-wider text-slate-500 bg-slate-900/30 border-b border-slate-800/60">
-          Console Output
-        </div>
-        <pre id="consoleOutput" class="font-mono-code flex-1 p-3.5 text-xs leading-relaxed overflow-y-auto whitespace-pre-wrap break-words text-slate-200 bg-slate-950"></pre>
-
-        <!-- Area grafico canvas -->
-        <div class="border-t border-slate-800 bg-slate-900/40 p-3 flex flex-col gap-2">
-          <div class="flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400">
-            <span>Area Grafico Canvas</span>
-            <span id="plotCaption" class="normal-case text-slate-500">Nessun grafico generato</span>
-          </div>
-          <div class="bg-white rounded-lg border border-slate-700/60 p-2 flex items-center justify-center overflow-hidden">
-            <canvas id="plotCanvas" class="w-full max-w-full h-auto block rounded"></canvas>
-          </div>
+      <div class="output-wrap">
+        <pre id="console"></pre>
+        <div class="plot-box" id="plotBox">
+          <canvas id="plotCanvas" width="700" height="440"></canvas>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Messaggio di stato / notifica non bloccante -->
-  <div id="messageBox" role="status" aria-live="polite" class="fixed bottom-4 right-4 z-50 hidden max-w-sm rounded-xl bg-slate-800 border border-sky-400/50 text-slate-100 px-4 py-2.5 text-xs font-medium shadow-xl"></div>
+  <script type="module">
+    import { WebR } from "https://webr.r-wasm.org/latest/webr.mjs";
 
-  <script>
-    (function () {
-      "use strict";
+    const DEFAULT_EXAMPLE_CODE = document.getElementById("editor").value;
+    const params = new URLSearchParams(window.location.search);
+    const isEmbed = params.get("embed") === "1";
+    const hideBar = params.get("hidebar") === "1";
+    const paramScript = params.get("script") || "";
+    const autoRun = params.get("autorun") === "1";
 
-      // Preset di partenza (usati SOLO per popolare l'editor quando scelti dal menu)
-      const PRESETS = {
-        base_r: [
-          "# Script base R — Incolla qui qualsiasi tuo codice R e premi Esegui",
-          "cat(\"Versione R:\", R.version.string, \"\\n\")",
-          "dati <- c(14, 22, 19, 31, 28, 37, 42)",
-          "cat(\"Somma:\", sum(dati), \"| Media:\", round(mean(dati), 2), \"\\n\")",
-          "plot(dati, type = \"b\", col = \"#0284c7\", pch = 19, main = \"Serie Dati R Base\", xlab = \"Indice\", ylab = \"Valore\")"
-        ].join("\n"),
+    if (isEmbed) document.body.classList.add("embed");
+    if (hideBar) document.body.classList.add("hidebar");
 
-        igraph_demo: [
-          "# Esempio grafo con igraph (installa prima 'igraph' dalla barra in alto)",
-          "if (requireNamespace(\"igraph\", quietly = TRUE)) {",
-          "  library(igraph)",
-          "  g <- make_ring(8)",
-          "  cat(\"Grafo igraph attivo -> Vertici:\", vcount(g), \"Archi:\", ecount(g), \"\\n\")",
-          "  plot(g, vertex.color = \"#38bdf8\", vertex.size = 28, main = \"Grafo ad Anello (igraph)\")",
-          "} else {",
-          "  cat(\"Pacchetto 'igraph' non installato. Scrivi 'igraph' in alto e clicca 'Installa pacchetto'.\\n\")",
-          "}"
-        ].join("\n")
-      };
+    const dot = document.getElementById("dot");
+    const statusLabel = document.getElementById("statusLabel");
+    const embedLabel = document.getElementById("embedLabel");
+    const editor = document.getElementById("editor");
+    const sourceStatus = document.getElementById("sourceStatus");
+    const consoleEl = document.getElementById("console");
+    const plotBox = document.getElementById("plotBox");
+    const plotCanvas = document.getElementById("plotCanvas");
+    const plotCtx = plotCanvas.getContext("2d");
 
-      // Riferimenti DOM
-      const rEditor = document.getElementById("rEditor");
-      const lineNumbers = document.getElementById("lineNumbers");
-      const editorStats = document.getElementById("editorStats");
-      const liveToggle = document.getElementById("liveToggle");
-      const runBtn = document.getElementById("runBtn");
-      const clearEditorBtn = document.getElementById("clearEditorBtn");
-      const copyBtn = document.getElementById("copyBtn");
-      const downloadBtn = document.getElementById("downloadBtn");
-      const presetSelect = document.getElementById("presetSelect");
-      const sourceUrlInput = document.getElementById("sourceUrlInput");
-      const loadUrlBtn = document.getElementById("loadUrlBtn");
-      const sourceBadge = document.getElementById("sourceBadge");
+    const pkgInput = document.getElementById("pkgInput");
+    const installBtn = document.getElementById("installBtn");
+    const clearEditorBtn = document.getElementById("clearEditorBtn");
+    const clearOutputBtn = document.getElementById("clearOutputBtn");
+    const runBtn = document.getElementById("runBtn");
+    const embedRunBtn = document.getElementById("embedRunBtn");
+    const scriptUrlInput = document.getElementById("scriptUrlInput");
+    const loadUrlBtn = document.getElementById("loadUrlBtn");
+    const resetExampleBtn = document.getElementById("resetExampleBtn");
 
-      const statusDot = document.getElementById("statusDot");
-      const statusText = document.getElementById("statusText");
-      const reconnectBtn = document.getElementById("reconnectBtn");
-      const pkgInput = document.getElementById("pkgInput");
-      const installPkgBtn = document.getElementById("installPkgBtn");
-      const clearConsoleBtn = document.getElementById("clearConsoleBtn");
-      const installedPkgsLabel = document.getElementById("installedPkgsLabel");
-      const runtimeModeLabel = document.getElementById("runtimeModeLabel");
-      const consoleOutput = document.getElementById("consoleOutput");
-      const plotCanvas = document.getElementById("plotCanvas");
-      const plotCaption = document.getElementById("plotCaption");
-      const messageBox = document.getElementById("messageBox");
+    let webR = null;
+    let shelter = null;
+    let isReady = false;
 
-      // Stato runtime: reale webR (se consentito dal browser/ambiente) oppure fallback locale interattivo
-      let engineReady = false;
-      let useRealWebR = false;
-      let webRInstance = null;
-      let shelterInstance = null;
-      let liveDebounceTimer = null;
-      let toastTimer = null;
-      const installedPackages = new Set(["base", "stats", "graphics"]);
+    function setStatus(state, text) {
+      dot.className = "dot " + (state === "ready" ? "ready" : state === "error" ? "error" : "");
+      statusLabel.textContent = text;
+      embedLabel.textContent = text;
+    }
 
-      function showMessage(text) {
-        messageBox.textContent = text;
-        messageBox.classList.remove("hidden");
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          messageBox.classList.add("hidden");
-        }, 2500);
-      }
+    function setControlsEnabled(enabled) {
+      runBtn.disabled = !enabled;
+      embedRunBtn.disabled = !enabled;
+      installBtn.disabled = !enabled;
+    }
 
-      function appendConsole(text, colorClass) {
-        const span = document.createElement("span");
-        if (colorClass) span.className = colorClass;
-        span.textContent = text + "\n";
-        consoleOutput.appendChild(span);
-        consoleOutput.scrollTop = consoleOutput.scrollHeight;
-      }
+    function appendLog(text, cls = "") {
+      const span = document.createElement("span");
+      if (cls) span.className = cls;
+      span.textContent = text + "\n";
+      consoleEl.appendChild(span);
+      consoleEl.scrollTop = consoleEl.scrollHeight;
+    }
 
-      function clearConsole() {
-        consoleOutput.textContent = "";
-      }
+    function clearOutput() {
+      consoleEl.textContent = "";
+      plotBox.classList.remove("active");
+      plotCtx.clearRect(0, 0, plotCanvas.width, plotCanvas.height);
+    }
 
-      function updatePackagesLabel() {
-        installedPkgsLabel.textContent = Array.from(installedPackages).join(", ");
-      }
-
-      function setStatus(state, label) {
-        statusDot.className = "w-2.5 h-2.5 rounded-full inline-block";
-        if (state === "connected") {
-          statusDot.classList.add("bg-emerald-400");
-        } else if (state === "connecting") {
-          statusDot.classList.add("bg-amber-400", "animate-pulse");
-        } else {
-          statusDot.classList.add("bg-rose-400");
-        }
-        statusText.textContent = label;
-      }
-
-      function setControlsEnabled(enabled) {
-        runBtn.disabled = !enabled;
-        installPkgBtn.disabled = !enabled;
-      }
-
-      // Aggiorna numerazione righe e statistiche posizione cursore
-      function updateEditorMeta() {
-        const text = rEditor.value;
-        const lines = text.split("\n");
-        let nums = "";
-        for (let i = 1; i <= lines.length; i++) {
-          nums += i + "\n";
-        }
-        lineNumbers.textContent = nums;
-
-        const pos = rEditor.selectionStart || 0;
-        const before = text.slice(0, pos).split("\n");
-        const row = before.length;
-        const col = before[before.length - 1].length + 1;
-        editorStats.textContent = `Riga ${row}, Col ${col} · ${lines.length} righe`;
-      }
-
-      // Ridimensiona canvas in base al contenitore
-      function resizeCanvas() {
-        const parent = plotCanvas.parentElement;
-        if (!parent) return;
-        const targetWidth = Math.max(280, Math.min(parent.clientWidth - 16, 700));
-        const targetHeight = Math.round(targetWidth * 0.56);
-        if (plotCanvas.width !== targetWidth || plotCanvas.height !== targetHeight) {
-          plotCanvas.width = targetWidth;
-          plotCanvas.height = targetHeight;
-        }
-      }
-
-      // Disegno grafico sul canvas per il fallback interattivo locale (analizza i dati reali dello script dell'utente)
-      function renderFallbackPlot(code) {
-        resizeCanvas();
-        const ctx = plotCanvas.getContext("2d");
-        const w = plotCanvas.width;
-        const h = plotCanvas.height;
-
-        ctx.clearRect(0, 0, w, h);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, w, h);
-
-        const mainMatch = code.match(/main\s*=\s*["']([^"']+)["']/);
-        const titleText = mainMatch ? mainMatch[1] : "Output Grafico R";
-
-        ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 14px Inter, system-ui, sans-serif";
-        ctx.textAlign = "center";
-        ctx.fillText(titleText, w / 2, 24);
-
-        // Rileva se lo script usa un grafo igraph
-        const isGraphCode = /make_ring|make_star|graph_from_literal|igraph/.test(code) && installedPackages.has("igraph");
-        if (isGraphCode) {
-          const ringMatch = code.match(/make_(?:ring|star)\(\s*(\d+)/);
-          const count = ringMatch ? Math.min(Math.max(parseInt(ringMatch[1], 10), 3), 16) : 7;
-          const isStar = /make_star/.test(code);
-          const cx = w / 2;
-          const cy = h / 2 + 10;
-          const radius = Math.min(w, h) * 0.28;
-          const nodes = [];
-
-          for (let i = 0; i < count; i++) {
-            if (isStar && i === 0) {
-              nodes.push({ x: cx, y: cy, label: "1" });
-            } else {
-              const idx = isStar ? i - 1 : i;
-              const totalOuter = isStar ? count - 1 : count;
-              const angle = (idx / totalOuter) * Math.PI * 2 - Math.PI / 2;
-              nodes.push({
-                x: cx + Math.cos(angle) * radius,
-                y: cy + Math.sin(angle) * radius,
-                label: String(i + 1)
-              });
-            }
-          }
-
-          ctx.strokeStyle = "#64748b";
-          ctx.lineWidth = 2;
-          for (let i = 0; i < count; i++) {
-            const a = nodes[i];
-            const b = isStar ? nodes[0] : nodes[(i + 1) % count];
-            if (isStar && i === 0) continue;
-            ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
-            ctx.stroke();
-          }
-
-          nodes.forEach((n) => {
-            ctx.beginPath();
-            ctx.arc(n.x, n.y, 15, 0, Math.PI * 2);
-            ctx.fillStyle = "#38bdf8";
-            ctx.fill();
-            ctx.lineWidth = 2;
-            ctx.strokeStyle = "#0284c7";
-            ctx.stroke();
-
-            ctx.fillStyle = "#082f49";
-            ctx.font = "bold 11px monospace";
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
-            ctx.fillText(n.label, n.x, n.y);
-          });
-
-          plotCaption.textContent = `Grafo igraph (${count} nodi)`;
-          return;
-        }
-
-        // Estrae eventuali vettori numerici c(...) dallo script attuale dell'utente
-        let series = [10, 20, 15, 30, 25];
-        const vecMatch = code.match(/c\(\s*([0-9eE.+,\-\s]+)\)/);
-        if (vecMatch) {
-          const parsedNums = vecMatch[1]
-            .split(",")
-            .map((n) => parseFloat(n.trim()))
-            .filter((n) => !Number.isNaN(n));
-          if (parsedNums.length >= 2) {
-            series = parsedNums;
+    function normalizeScriptUrl(rawUrl) {
+      const trimmed = rawUrl.trim();
+      try {
+        const u = new URL(trimmed);
+        if (u.hostname === "github.com" && u.pathname.includes("/blob/")) {
+          const parts = u.pathname.split("/").filter(Boolean);
+          if (parts.length >= 5 && parts[2] === "blob") {
+            const user = parts[0];
+            const repo = parts[1];
+            const branch = parts[3];
+            const filePath = parts.slice(4).join("/");
+            return `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${filePath}`;
           }
         }
+      } catch (_) {}
+      return trimmed;
+    }
 
-        const padLeft = 46;
-        const padRight = 24;
-        const padTop = 42;
-        const padBottom = 34;
-        const plotW = w - padLeft - padRight;
-        const plotH = h - padTop - padBottom;
-        const minVal = Math.min(...series);
-        const maxVal = Math.max(...series);
-        const span = maxVal - minVal || 1;
+    async function loadExternalScript(rawUrl) {
+      if (!rawUrl || !rawUrl.trim()) return;
+      const resolved = normalizeScriptUrl(rawUrl);
+      loadUrlBtn.disabled = true;
+      appendLog(`[Origine] Caricamento script da: ${resolved}`, "sys");
 
-        ctx.strokeStyle = "#cbd5e1";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(padLeft, padTop);
-        ctx.lineTo(padLeft, padTop + plotH);
-        ctx.lineTo(padLeft + plotW, padTop + plotH);
-        ctx.stroke();
+      try {
+        const resp = await fetch(resolved);
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status} durante il download dello script`);
+        }
+        const content = await resp.text();
+        editor.value = content;
+        scriptUrlInput.value = rawUrl.trim();
+        sourceStatus.textContent = "Caricato da URL esterno";
+        appendLog("[Origine] Script caricato nell'editor. Premi Esegui per lanciarlo.", "ok");
+      } catch (err) {
+        appendLog(`[Errore URL] ${err.message || err}`, "err");
+      } finally {
+        loadUrlBtn.disabled = false;
+      }
+    }
 
-        const pts = series.map((val, idx) => ({
-          x: padLeft + (idx / (series.length - 1)) * plotW,
-          y: padTop + plotH - ((val - minVal) / span) * plotH
-        }));
+    async function installPackagesManual() {
+      if (!isReady || !webR) return;
+      const pkgs = pkgInput.value.split(",").map(s => s.trim()).filter(Boolean);
+      if (!pkgs.length) {
+        appendLog("[Pacchetti] Inserisci il nome di almeno un pacchetto (es. igraph).", "sys");
+        return;
+      }
 
-        ctx.strokeStyle = "#0284c7";
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        pts.forEach((p, idx) => {
-          if (idx === 0) ctx.moveTo(p.x, p.y);
-          else ctx.lineTo(p.x, p.y);
-        });
-        ctx.stroke();
+      setControlsEnabled(false);
+      setStatus("loading", `Installazione ${pkgs.join(", ")}...`);
+      appendLog(`[Pacchetti] Installazione manuale da repository webR: ${pkgs.join(", ")}...`, "sys");
 
-        pts.forEach((p) => {
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
-          ctx.fillStyle = "#0ea5e9";
-          ctx.fill();
+      try {
+        await webR.installPackages(pkgs, { quiet: false });
+        pkgInput.value = "";
+        appendLog(`[Pacchetti] Installazione completata: ${pkgs.join(", ")}`, "ok");
+        setStatus("ready", "webR connesso e pronto");
+      } catch (err) {
+        appendLog(`[Errore installazione] ${err.message || err}`, "err");
+        setStatus("error", "Errore pacchetti");
+      } finally {
+        setControlsEnabled(true);
+      }
+    }
+
+    async function runCurrentEditorCode() {
+      if (!isReady || !webR || !shelter) return;
+
+      // Legge sempre e solo il codice attuale presente nella finestra dell'editor
+      const currentCode = editor.value;
+      if (!currentCode.trim()) {
+        clearOutput();
+        appendLog("[Avviso] L'editor è vuoto. Scrivi o incolla uno script R prima di eseguire.", "sys");
+        return;
+      }
+
+      setControlsEnabled(false);
+      clearOutput();
+      setStatus("loading", "Esecuzione script R...");
+
+      try {
+        await webR.evalRVoid("webr::canvas(width = 700, height = 440)");
+        const result = await shelter.captureR(currentCode, {
+          withAutoprint: true,
+          captureStreams: true,
+          captureConditions: true,
+          captureGraphics: { width: 700, height: 440 }
         });
 
-        plotCaption.textContent = `Grafico R (${series.length} valori)`;
+        for (const out of result.output) {
+          if (out.type === "stdout") {
+            appendLog(out.data);
+          } else if (out.type === "stderr") {
+            appendLog(out.data, "err");
+          } else if (out.type === "message") {
+            appendLog(out.data.message || String(out.data), "sys");
+          } else if (out.type === "warning") {
+            appendLog("Warning: " + (out.data.message || String(out.data)), "err");
+          }
+        }
+
+        if (result.images && result.images.length > 0) {
+          const lastImg = result.images[result.images.length - 1];
+          plotCanvas.width = lastImg.width;
+          plotCanvas.height = lastImg.height;
+          plotCtx.drawImage(lastImg, 0, 0);
+          plotBox.classList.add("active");
+        }
+
+        await webR.evalRVoid('if (names(dev.cur()) != "null device") dev.off()');
+        setStatus("ready", "webR connesso e pronto");
+      } catch (err) {
+        appendLog(`[Errore R] ${err.message || err}`, "err");
+        setStatus("error", "Errore di esecuzione");
+      } finally {
+        await shelter.purge();
+        setControlsEnabled(true);
       }
+    }
 
-      // Valutatore fallback locale che analizza dinamicamente IL CODICE ATTUALE dell'editor
-      function runFallbackInterpreter(code) {
-        const lines = code.split("\n");
-        const vars = {};
+    editor.addEventListener("input", () => {
+      sourceStatus.textContent = "Codice modificato nell'editor";
+    });
 
-        // Raccoglie assegnazioni semplici di vettori numerici e scalari dal codice attuale
-        lines.forEach((rawLine) => {
-          const line = rawLine.replace(/#.*$/, "").trim();
-          if (!line) return;
+    editor.addEventListener("paste", () => {
+      setTimeout(() => {
+        sourceStatus.textContent = "Codice incollato nell'editor";
+      }, 0);
+    });
 
-          const vecAssign = line.match(/^([a-zA-Z._][a-zA-Z0-9._]*)\s*(?:<-|=)\s*c\(\s*([0-9eE.+,\-\s]+)\)/);
-          if (vecAssign) {
-            const nums = vecAssign[2]
-              .split(",")
-              .map((s) => parseFloat(s.trim()))
-              .filter((n) => !Number.isNaN(n));
-            vars[vecAssign[1]] = nums;
-            return;
-          }
+    editor.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const s = editor.selectionStart;
+        const end = editor.selectionEnd;
+        editor.value = editor.value.slice(0, s) + "  " + editor.value.slice(end);
+        editor.selectionStart = editor.selectionEnd = s + 2;
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        runCurrentEditorCode();
+      }
+    });
 
-          const seqAssign = line.match(/^([a-zA-Z._][a-zA-Z0-9._]*)\s*(?:<-|=)\s*(\d+)\s*:\s*(\d+)/);
-          if (seqAssign) {
-            const start = parseInt(seqAssign[2], 10);
-            const end = parseInt(seqAssign[3], 10);
-            const arr = [];
-            const step = start <= end ? 1 : -1;
-            for (let v = start; step > 0 ? v <= end : v >= end; v += step) {
-              arr.push(v);
-              if (arr.length > 500) break;
-            }
-            vars[seqAssign[1]] = arr;
-            return;
-          }
+    runBtn.addEventListener("click", runCurrentEditorCode);
+    embedRunBtn.addEventListener("click", runCurrentEditorCode);
+    installBtn.addEventListener("click", installPackagesManual);
+    pkgInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        installPackagesManual();
+      }
+    });
 
-          const numAssign = line.match(/^([a-zA-Z._][a-zA-Z0-9._]*)\s*(?:<-|=)\s*(-?\d+(?:\.\d+)?)$/);
-          if (numAssign) {
-            vars[numAssign[1]] = [parseFloat(numAssign[2])];
-          }
+    clearEditorBtn.addEventListener("click", () => {
+      editor.value = "";
+      sourceStatus.textContent = "Editor vuoto";
+      editor.focus();
+    });
+
+    clearOutputBtn.addEventListener("click", clearOutput);
+
+    loadUrlBtn.addEventListener("click", () => loadExternalScript(scriptUrlInput.value));
+    scriptUrlInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        loadExternalScript(scriptUrlInput.value);
+      }
+    });
+
+    resetExampleBtn.addEventListener("click", () => {
+      editor.value = DEFAULT_EXAMPLE_CODE;
+      sourceStatus.textContent = "Esempio iniziale";
+    });
+
+    (async () => {
+      setStatus("loading", "Connessione a webR in corso...");
+      appendLog("[Sistema] Avvio runtime webR WebAssembly...", "sys");
+
+      try {
+        if (paramScript) {
+          await loadExternalScript(paramScript);
+        }
+
+        // baseUrl esplicito evita l'errore "Failed to construct 'URL': Invalid base URL"
+        // anche quando la pagina viene aperta dentro iframe o ambienti particolari
+        webR = new WebR({
+          baseUrl: "https://webr.r-wasm.org/latest/",
+          channelType: 3
         });
 
-        // Funzione helper per valutare espressioni R comuni (sum, mean, min, max, length, ecc.)
-        function evalExpr(expr) {
-          const e = expr.trim();
-          if ((e.startsWith("\"") && e.endsWith("\"")) || (e.startsWith("'") && e.endsWith("'"))) {
-            return e.slice(1, -1).replace(/\\n/g, "");
-          }
-          if (e === "R.version.string") {
-            return "R version 4.4.1 (Fallback Interattivo Locale)";
-          }
-          const fnMatch = e.match(/^(sum|mean|min|max|length|sd|median)\(\s*([a-zA-Z._][a-zA-Z0-9._]*)\s*\)$/);
-          if (fnMatch && Array.isArray(vars[fnMatch[2]]) && vars[fnMatch[2]].length > 0) {
-            const arr = vars[fnMatch[2]];
-            const fn = fnMatch[1];
-            if (fn === "length") return String(arr.length);
-            if (fn === "sum") return String(arr.reduce((a, b) => a + b, 0));
-            if (fn === "mean") return String(arr.reduce((a, b) => a + b, 0) / arr.length);
-            if (fn === "min") return String(Math.min(...arr));
-            if (fn === "max") return String(Math.max(...arr));
-            if (fn === "median") {
-              const sorted = [...arr].sort((a, b) => a - b);
-              const mid = Math.floor(sorted.length / 2);
-              return String(sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2);
-            }
-            if (fn === "sd" && arr.length > 1) {
-              const m = arr.reduce((a, b) => a + b, 0) / arr.length;
-              const v = arr.reduce((acc, x) => acc + (x - m) ** 2, 0) / (arr.length - 1);
-              return String(Math.sqrt(v));
-            }
-          }
-          const roundMatch = e.match(/^round\(\s*(.+?)\s*,\s*(\d+)\s*\)$/);
-          if (roundMatch) {
-            const inner = parseFloat(evalExpr(roundMatch[1]));
-            const digits = parseInt(roundMatch[2], 10);
-            if (!Number.isNaN(inner)) return inner.toFixed(digits);
-          }
-          if (vars[e]) {
-            return vars[e].join(" ");
-          }
-          return e;
+        await webR.init();
+        shelter = await new webR.Shelter();
+        isReady = true;
+
+        setStatus("ready", "webR connesso e pronto");
+        setControlsEnabled(true);
+        appendLog("[Sistema] webR connesso. Puoi eseguire lo script o installare pacchetti (es. igraph).", "ok");
+
+        if (autoRun) {
+          await runCurrentEditorCode();
         }
-
-        // Gestisce eventuali blocchi requireNamespace("pkg")
-        if (/requireNamespace\(\s*["']igraph["']/.test(code)) {
-          if (installedPackages.has("igraph")) {
-            appendConsole("igraph caricato correttamente.", "text-emerald-400");
-          } else {
-            appendConsole("Pacchetto 'igraph' non installato. Usa 'Installa pacchetto' in alto a destra.", "text-amber-300");
-          }
-        }
-
-        // Esegue tutte le chiamate cat(...) e print(...) presenti nello script attuale
-        let printedAnything = false;
-        lines.forEach((rawLine) => {
-          const line = rawLine.replace(/#.*$/, "").trim();
-          if (!line) return;
-
-          const catMatch = line.match(/^cat\((.+)\)$/);
-          if (catMatch) {
-            // Ignora il messaggio di suggerimento se igraph e' gia' installato
-            if (catMatch[1].includes("non installato") && installedPackages.has("igraph")) return;
-            const args = catMatch[1].split(/,(?=(?:[^"']*["'][^"']*["'])*[^"']*$)/);
-            const out = args.map((a) => evalExpr(a)).join(" ").replace(/\s+/g, " ").trim();
-            if (out) {
-              appendConsole(out, "text-slate-200");
-              printedAnything = true;
-            }
-            return;
-          }
-
-          const printMatch = line.match(/^print\((.+)\)$/);
-          if (printMatch) {
-            appendConsole("[1] " + evalExpr(printMatch[1]), "text-slate-200");
-            printedAnything = true;
-          }
-        });
-
-        if (!printedAnything) {
-          const varNames = Object.keys(vars);
-          if (varNames.length > 0) {
-            varNames.forEach((k) => {
-              appendConsole(`${k}: ${vars[k].join(", ")}`, "text-slate-300");
-            });
-          } else {
-            appendConsole("[Eseguito] Script R elaborato.", "text-slate-300");
-          }
-        }
-
-        if (/plot\s*\(/.test(code)) {
-          renderFallbackPlot(code);
-        } else {
-          plotCaption.textContent = "Nessuna chiamata plot() nello script attuale";
-        }
+      } catch (err) {
+        isReady = false;
+        setStatus("error", "Errore connessione webR");
+        appendLog(`[Errore webR] ${err.message || err}`, "err");
       }
-
-      // FUNZIONE PRINCIPALE DI ESECUZIONE:
-      // Legge SEMPRE e SOLO rEditor.value al momento esatto del click / Ctrl+Invio
-      async function runScript() {
-        if (!engineReady) {
-          appendConsole("[Avviso] Attendi la connessione prima di eseguire.", "text-amber-400");
-          return;
-        }
-
-        // Legge dinamicamente il contenuto corrente della textarea (mai una costante iniziale)
-        const currentCode = rEditor.value;
-        if (!currentCode.trim()) {
-          clearConsole();
-          appendConsole("[Avviso] L'editor è vuoto: incolla o scrivi uno script R prima di eseguire.", "text-amber-400");
-          return;
-        }
-
-        setControlsEnabled(false);
-        clearConsole();
-        setStatus("connecting", "Esecuzione script R...");
-
-        try {
-          if (useRealWebR && webRInstance && shelterInstance) {
-            await webRInstance.evalRVoid("webr::canvas(width = 700, height = 400)");
-            const result = await shelterInstance.captureR(currentCode, {
-              withAutoprint: true,
-              captureStreams: true,
-              captureConditions: true,
-              captureGraphics: { width: 700, height: 400 }
-            });
-
-            for (const item of result.output) {
-              if (item.type === "stdout") {
-                appendConsole(item.data, "text-slate-200");
-              } else if (item.type === "stderr") {
-                appendConsole(item.data, "text-rose-400");
-              } else if (item.type === "message") {
-                appendConsole(item.data.message || String(item.data), "text-sky-300");
-              } else if (item.type === "warning") {
-                appendConsole("Warning: " + (item.data.message || String(item.data)), "text-amber-300");
-              }
-            }
-
-            if (result.images && result.images.length > 0) {
-              const lastImg = result.images[result.images.length - 1];
-              plotCanvas.width = lastImg.width;
-              plotCanvas.height = lastImg.height;
-              const ctx = plotCanvas.getContext("2d");
-              ctx.drawImage(lastImg, 0, 0);
-              plotCaption.textContent = "Grafico renderizzato da webR";
-            } else {
-              plotCaption.textContent = "Nessun grafico generato";
-            }
-
-            await webRInstance.evalRVoid("if (names(dev.cur()) != \"null device\") dev.off()");
-            await shelterInstance.purge();
-          } else {
-            // Esecuzione tramite interprete locale interattivo (se i Web Worker di webR sono bloccati dalla sandbox)
-            runFallbackInterpreter(currentCode);
-          }
-
-          setStatus("connected", useRealWebR ? "webR connesso e pronto" : "Pronto (modalità interattiva)");
-        } catch (err) {
-          appendConsole("[Errore esecuzione] " + (err && err.message ? err.message : String(err)), "text-rose-400");
-          setStatus("error", "Errore di esecuzione");
-        } finally {
-          setControlsEnabled(true);
-        }
-      }
-
-      // Connessione reale a webR con timeout e fallback diagnostico chiaro
-      async function initEngine() {
-        engineReady = false;
-        useRealWebR = false;
-        setControlsEnabled(false);
-        setStatus("connecting", "Connessione a webR in corso...");
-        appendConsole("[Sistema] Tentativo di connessione a webR (Wasm)...", "text-sky-400");
-
-        try {
-          const timeoutPromise = new Promise((_, reject) => {
-            setTimeout(() => reject(new Error("Timeout connessione webR (ambiente sandboxed o rete isolata)")), 4500);
-          });
-
-          const webRModule = await Promise.race([
-            import("https://webr.r-wasm.org/latest/webr.mjs"),
-            timeoutPromise
-          ]);
-
-          const instance = new webRModule.WebR();
-          await Promise.race([instance.init(), timeoutPromise]);
-          const shelter = await new instance.Shelter();
-
-          webRInstance = instance;
-          shelterInstance = shelter;
-          useRealWebR = true;
-          engineReady = true;
-
-          runtimeModeLabel.textContent = "Modalità: webR WebAssembly reale";
-          setStatus("connected", "webR connesso e pronto");
-          appendConsole("[Sistema] webR WebAssembly connesso! Puoi installare pacchetti (es. igraph) ed eseguire.", "text-emerald-400");
-        } catch (err) {
-          // Attiva subito il fallback interattivo locale senza lasciare la pagina bloccata
-          useRealWebR = false;
-          engineReady = true;
-          runtimeModeLabel.textContent = "Modalità: fallback locale (sandbox iframe)";
-          setStatus("connected", "Pronto (fallback locale)");
-          appendConsole("[Diagnostica] webR Wasm non avviabile in questa sandbox (" + (err && err.message ? err.message : "Worker bloccato") + ").", "text-amber-300");
-          appendConsole("[Sistema] Attivato interprete interattivo locale: esegue sempre il codice attuale dell'editor.", "text-emerald-400");
-        } finally {
-          setControlsEnabled(true);
-        }
-      }
-
-      // Installazione manuale pacchetti (es. igraph)
-      async function installManualPackages() {
-        if (!engineReady) return;
-        const raw = pkgInput.value.trim();
-        if (!raw) {
-          showMessage("Scrivi il nome di un pacchetto CRAN/webR (es. igraph).");
-          return;
-        }
-
-        const pkgs = raw.split(",").map((s) => s.trim()).filter(Boolean);
-        setControlsEnabled(false);
-        setStatus("connecting", "Installazione " + pkgs.join(", ") + "...");
-        appendConsole("[Pacchetti] Installazione manuale: " + pkgs.join(", ") + "...", "text-sky-400");
-
-        try {
-          if (useRealWebR && webRInstance) {
-            await webRInstance.installPackages(pkgs, { quiet: false });
-          }
-          pkgs.forEach((p) => installedPackages.add(p));
-          updatePackagesLabel();
-          pkgInput.value = "";
-          appendConsole("[Pacchetti] Pacchetto pronto: " + pkgs.join(", "), "text-emerald-400");
-          showMessage("Pacchetto installato: " + pkgs.join(", "));
-          setStatus("connected", useRealWebR ? "webR connesso e pronto" : "Pronto (fallback locale)");
-        } catch (err) {
-          appendConsole("[Errore pacchetto] " + (err && err.message ? err.message : String(err)), "text-rose-400");
-          setStatus("error", "Errore installazione pacchetto");
-        } finally {
-          setControlsEnabled(true);
-        }
-      }
-
-      // Converte link GitHub /blob/ in raw.githubusercontent.com
-      function normalizeGitHubUrl(rawUrl) {
-        try {
-          const u = new URL(rawUrl.trim());
-          if (u.hostname === "github.com" && u.pathname.includes("/blob/")) {
-            const parts = u.pathname.split("/").filter(Boolean);
-            if (parts.length >= 5 && parts[2] === "blob") {
-              const user = parts[0];
-              const repo = parts[1];
-              const branch = parts[3];
-              const filePath = parts.slice(4).join("/");
-              return `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${filePath}`;
-            }
-          }
-        } catch (_) {}
-        return rawUrl.trim();
-      }
-
-      async function loadScriptFromUrl() {
-        const inputVal = sourceUrlInput.value.trim();
-        if (!inputVal) {
-          showMessage("Incolla prima un URL GitHub o di testo online.");
-          return;
-        }
-
-        const resolvedUrl = normalizeGitHubUrl(inputVal);
-        loadUrlBtn.disabled = true;
-        appendConsole("[Origine] Scaricamento script da: " + resolvedUrl, "text-sky-400");
-
-        try {
-          const resp = await fetch(resolvedUrl);
-          if (!resp.ok) {
-            throw new Error("HTTP " + resp.status);
-          }
-          const scriptText = await resp.text();
-          rEditor.value = scriptText;
-          sourceBadge.textContent = "Origine: URL esterno";
-          presetSelect.value = "custom_url";
-          updateEditorMeta();
-          showMessage("Script esterno caricato nell'editor");
-          if (liveToggle.checked) {
-            await runScript();
-          }
-        } catch (err) {
-          appendConsole("[Errore caricamento URL] " + (err && err.message ? err.message : "Errore di rete/CORS"), "text-rose-400");
-          showMessage("Impossibile scaricare lo script dall'URL");
-        } finally {
-          loadUrlBtn.disabled = false;
-        }
-      }
-
-      // Aggiorna etichetta sorgente ogni volta che l'utente scrive o incolla nuovo codice
-      rEditor.addEventListener("input", () => {
-        sourceBadge.textContent = "Origine: codice modificato nell'editor";
-        updateEditorMeta();
-        if (liveToggle.checked) {
-          if (liveDebounceTimer) clearTimeout(liveDebounceTimer);
-          liveDebounceTimer = setTimeout(() => {
-            runScript();
-          }, 400);
-        }
-      });
-
-      rEditor.addEventListener("paste", () => {
-        setTimeout(() => {
-          sourceBadge.textContent = "Origine: script incollato manualmente";
-          updateEditorMeta();
-          if (liveToggle.checked) {
-            runScript();
-          }
-        }, 0);
-      });
-
-      rEditor.addEventListener("scroll", () => {
-        lineNumbers.scrollTop = rEditor.scrollTop;
-      });
-
-      rEditor.addEventListener("click", updateEditorMeta);
-      rEditor.addEventListener("keyup", updateEditorMeta);
-
-      rEditor.addEventListener("keydown", (e) => {
-        if (e.key === "Tab") {
-          e.preventDefault();
-          const s = rEditor.selectionStart;
-          const end = rEditor.selectionEnd;
-          rEditor.value = rEditor.value.slice(0, s) + "  " + rEditor.value.slice(end);
-          rEditor.selectionStart = rEditor.selectionEnd = s + 2;
-          sourceBadge.textContent = "Origine: codice modificato nell'editor";
-          updateEditorMeta();
-        } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-          e.preventDefault();
-          runScript();
-        }
-      });
-
-      presetSelect.addEventListener("change", () => {
-        const val = presetSelect.value;
-        if (val === "custom_url") {
-          sourceUrlInput.focus();
-          return;
-        }
-        if (PRESETS[val]) {
-          rEditor.value = PRESETS[val];
-          sourceBadge.textContent = "Origine: preset (" + val + ")";
-          updateEditorMeta();
-          if (liveToggle.checked) runScript();
-        }
-      });
-
-      loadUrlBtn.addEventListener("click", loadScriptFromUrl);
-      sourceUrlInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          loadScriptFromUrl();
-        }
-      });
-
-      runBtn.addEventListener("click", runScript);
-      reconnectBtn.addEventListener("click", initEngine);
-      installPkgBtn.addEventListener("click", installManualPackages);
-      pkgInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          installManualPackages();
-        }
-      });
-
-      clearEditorBtn.addEventListener("click", () => {
-        rEditor.value = "";
-        sourceBadge.textContent = "Origine: editor svuotato";
-        updateEditorMeta();
-        rEditor.focus();
-      });
-
-      clearConsoleBtn.addEventListener("click", clearConsole);
-
-      copyBtn.addEventListener("click", () => {
-        try {
-          rEditor.focus();
-          rEditor.select();
-          rEditor.setSelectionRange(0, rEditor.value.length);
-          const ok = document.execCommand("copy");
-          if (window.getSelection) window.getSelection().removeAllRanges();
-          showMessage(ok ? "Codice R copiato negli appunti" : "Copia non riuscita");
-        } catch (_) {
-          showMessage("Errore durante la copia");
-        }
-      });
-
-      downloadBtn.addEventListener("click", () => {
-        try {
-          const fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
-          const blob = new Blob([fullHtml], { type: "text/html;charset=utf-8" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = "index.html";
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
-          showMessage("Download di index.html avviato");
-        } catch (_) {
-          showMessage("Errore durante il download");
-        }
-      });
-
-      // Inizializzazione all'apertura della pagina
-      rEditor.value = PRESETS.base_r;
-      updateEditorMeta();
-      initEngine();
     })();
   </script>
 </body>
