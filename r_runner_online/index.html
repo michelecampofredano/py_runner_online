@@ -43,8 +43,28 @@
     }
 
     body.hidebar header,
-    body.hidebar .source-bar {
+    body.hidebar .source-bar,
+    body.hidebar footer {
       display: none;
+    }
+
+    footer {
+      padding: 6px 14px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      text-decoration: underline;
     }
 
     header {
@@ -415,6 +435,10 @@ if (requireNamespace("igraph", quietly = TRUE)) {
       </div>
     </section>
   </main>
+
+  <footer>
+    Sito ideato e di proprietà di Michele C. (visita il progetto su GitHub: <a href="https://michelecampofredano.github.io/py_runner_online/r_runner_online/" target="_blank" rel="noopener noreferrer">https://michelecampofredano.github.io/py_runner_online/r_runner_online/</a>)
+  </footer>
 
   <script type="module">
     import { WebR } from "https://webr.r-wasm.org/latest/webr.mjs";
