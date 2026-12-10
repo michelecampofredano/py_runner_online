@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML Studio</title>
+  <style>
+    /* Reset e variabili cromatiche */
+    :root {
+      --bg-app: #0f172a;
+      --bg-bar: #1e293b;
+      --bg-editor: #0b1120;
+      --bg-gutter: #090e1a;
+      --border: #334155;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --green-dark: #052e16;
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Barra superiore */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background-color: var(--bg-bar);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    /* Selettore viste */
+    .view-group {
+      display: inline-flex;
+      background: #0f172a;
+      padding: 3px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+
+    .view-btn {
+      background: transparent;
+      color: var(--text-muted);
+      border: none;
+      padding: 4px 10px;
+      border-radius: 5px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .view-btn:hover {
+      color: var(--text-main);
+    }
+
+    .view-btn.active {
+      background: var(--accent);
+      color: #082f49;
+      font-weight: 600;
+    }
+
+    /* Pulsanti azione */
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .live-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.8rem;
+      color: var(--text-main);
+      background: #0f172a;
+      padding: 5px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .live-label input {
+      accent-color: var(--accent);
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .btn {
+      background: #334155;
+      color: var(--text-main);
+      border: 1px solid #475569;
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover {
+      background: #475569;
+      border-color: #64748b;
+    }
+
+    .btn-run {
+      background: var(--green);
+      color: var(--green-dark);
+      border-color: var(--green);
+      font-weight: 700;
+    }
+
+    .btn-run:hover {
+      background: #4ade80;
+      border-color: #4ade80;
+    }
+
+    /* Area di lavoro split-screen */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    main.mode-code {
+      grid-template-columns: 1fr;
+    }
+
+    main.mode-code .preview-pane {
+      display: none;
+    }
+
+    main.mode-preview {
+      grid-template-columns: 1fr;
+    }
+
+    main.mode-preview .editor-pane {
+      display: none;
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .editor-pane {
+      background-color: var(--bg-editor);
+      border-right: 1px solid var(--border);
+    }
+
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 12px;
+      background: #131c31;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .editor-wrapper {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .line-numbers {
+      width: 48px;
+      padding: 12px 8px;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.5;
+      color: #64748b;
+      background-color: var(--bg-gutter);
+      border-right: 1px solid #1e293b;
+      user-select: none;
+      overflow: hidden;
+      white-space: pre;
+      flex-shrink: 0;
+    }
+
+    textarea#codeEditor {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+      outline: none;
+      resize: none;
+      margin: 0;
+      padding: 12px;
+      background: transparent;
+      color: #e2e8f0;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.5;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+    }
+
+    .preview-pane {
+      background-color: #ffffff;
+    }
+
+    iframe#previewFrame {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background-color: #ffffff;
+    }
+
+    /* Barra di stato inferiore */
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 14px;
+      background-color: var(--bg-bar);
+      border-top: 1px solid var(--border);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .stats {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    /* Notifica non bloccante */
+    .toast {
+      position: fixed;
+      bottom: 36px;
+      right: 16px;
+      background: var(--accent);
+      color: #082f49;
+      padding: 7px 14px;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Adattamento mobile */
+    @media (max-width: 768px) {
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: 1fr 1fr;
+      }
+
+      main.mode-code,
+      main.mode-preview {
+        grid-template-rows: 1fr;
+      }
+
+      .editor-pane {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Barra superiore -->
+  <header>
+    <div class="brand">
+      <span class="brand-icon">&lt;/&gt;</span>
+      <span>HTML Studio</span>
+    </div>
+
+    <div class="view-group" role="group" aria-label="Modalità di visualizzazione">
+      <button type="button" class="view-btn active" data-mode="split">Affiancato</button>
+      <button type="button" class="view-btn" data-mode="code">Solo Codice</button>
+      <button type="button" class="view-btn" data-mode="preview">Solo Anteprima</button>
+    </div>
+
+    <div class="actions">
+      <label class="live-label">
+        <input type="checkbox" id="liveCheck" checked />
+        <span>Live</span>
+      </label>
+      <button type="button" class="btn btn-run" id="runBtn">▶ Esegui</button>
+      <button type="button" class="btn" id="copyBtn">Copia</button>
+      <button type="button" class="btn" id="downloadBtn">Scarica index.html</button>
+      <button type="button" class="btn" id="resetBtn">Ripristina</button>
+    </div>
+  </header>
+
+  <!-- Area principale -->
+  <main id="workspace">
+    <!-- Pannello sinistro: Editor -->
+    <section class="pane editor-pane">
+      <div class="pane-header">
+        <span>Codice HTML</span>
+        <span>Tab = 2 spazi</span>
+      </div>
+      <div class="editor-wrapper">
+        <div class="line-numbers" id="lineNumbers" aria-hidden="true">1</div>
+        <textarea id="codeEditor" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Codice HTML"></textarea>
+      </div>
+    </section>
+
+    <!-- Pannello destro: Anteprima -->
+    <section class="pane preview-pane">
+      <div class="pane-header" style="background:#f1f5f9; color:#475569; border-bottom-color:#cbd5e1;">
+        <span>Anteprima Live</span>
+        <span id="liveStatus">Aggiornamento automatico</span>
+      </div>
+      <iframe id="previewFrame" title="Anteprima HTML" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>
+    </section>
+  </main>
+
+  <!-- Barra di stato inferiore -->
+  <footer>
+    <div class="stats">
+      <span id="cursorStat">Riga 1, Colonna 1</span>
+      <span id="linesStat">0 righe</span>
+      <span id="charsStat">0 caratteri</span>
+    </div>
+    <span>Pronto</span>
+  </footer>
+
+  <!-- Toast di conferma -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Template iniziale puro HTML/CSS privo di tag script annidati
+      const INITIAL_TEMPLATE = [
+        "<!DOCTYPE html>",
+        "<html lang=\"it\">",
+        "<head>",
+        "  <meta charset=\"UTF-8\" />",
+        "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />",
+        "  <title>Riepilogo Bollettino &amp; Test HTML</title>",
+        "  <style>",
+        "    body {",
+        "      font-family: system-ui, -apple-system, sans-serif;",
+        "      background: #f1f5f9;",
+        "      color: #0f172a;",
+        "      margin: 0;",
+        "      padding: 24px;",
+        "      display: flex;",
+        "      justify-content: center;",
+        "    }",
+        "    .card {",
+        "      background: #ffffff;",
+        "      border: 1px solid #cbd5e1;",
+        "      border-radius: 12px;",
+        "      max-width: 640px;",
+        "      width: 100%;",
+        "      padding: 22px;",
+        "      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);",
+        "    }",
+        "    .badge {",
+        "      display: inline-block;",
+        "      background: #e0f2fe;",
+        "      color: #0369a1;",
+        "      font-size: 12px;",
+        "      font-weight: 700;",
+        "      padding: 4px 10px;",
+        "      border-radius: 999px;",
+        "      margin-bottom: 10px;",
+        "    }",
+        "    h2 {",
+        "      margin: 0 0 10px 0;",
+        "      font-size: 20px;",
+        "    }",
+        "    p {",
+        "      color: #475569;",
+        "      line-height: 1.55;",
+        "      margin: 0 0 18px 0;",
+        "    }",
+        "    .metrics {",
+        "      display: grid;",
+        "      grid-template-columns: repeat(3, 1fr);",
+        "      gap: 12px;",
+        "      margin-bottom: 18px;",
+        "    }",
+        "    .metric-box {",
+        "      background: #f8fafc;",
+        "      border: 1px solid #e2e8f0;",
+        "      border-radius: 8px;",
+        "      padding: 12px;",
+        "      text-align: center;",
+        "    }",
+        "    .metric-label {",
+        "      font-size: 12px;",
+        "      color: #64748b;",
+        "      margin-bottom: 4px;",
+        "    }",
+        "    .metric-value {",
+        "      font-size: 18px;",
+        "      font-weight: 700;",
+        "      color: #0f172a;",
+        "    }",
+        "    details {",
+        "      background: #f8fafc;",
+        "      border: 1px solid #e2e8f0;",
+        "      border-radius: 8px;",
+        "      padding: 10px 14px;",
+        "      font-size: 14px;",
+        "    }",
+        "    summary {",
+        "      cursor: pointer;",
+        "      font-weight: 600;",
+        "      color: #0284c7;",
+        "    }",
+        "  </style>",
+        "</head>",
+        "<body>",
+        "  <div class=\"card\">",
+        "    <span class=\"badge\">Anteprima HTML Live</span>",
+        "    <h2>Riepilogo Bollettino &amp; Test HTML</h2>",
+        "    <p>Modifica il codice HTML o CSS nel pannello di sinistra per vedere subito il risultato aggiornarsi qui a destra.</p>",
+        "",
+        "    <div class=\"metrics\">",
+        "      <div class=\"metric-box\">",
+        "        <div class=\"metric-label\">Nuovi Positivi</div>",
+        "        <div class=\"metric-value\">+1.240</div>",
+        "      </div>",
+        "      <div class=\"metric-box\">",
+        "        <div class=\"metric-label\">Tamponi Totali</div>",
+        "        <div class=\"metric-value\">18.500</div>",
+        "      </div>",
+        "      <div class=\"metric-box\">",
+        "        <div class=\"metric-label\">Tasso Positività</div>",
+        "        <div class=\"metric-value\">6,7%</div>",
+        "      </div>",
+        "    </div>",
+        "",
+        "    <details>",
+        "      <summary>Dettagli e codice di incorporamento</summary>",
+        "      <p style=\"margin-top:10px; margin-bottom:0;\">Puoi incollare qui qualsiasi blocco HTML, stile CSS o iframe per testarne la resa su desktop e mobile prima di pubblicarlo su Blogger.</p>",
+        "    </details>",
+        "  </div>",
+        "</body>",
+        "</html>"
+      ].join("\n");
+
+      // Elementi DOM
+      const workspace = document.getElementById("workspace");
+      const codeEditor = document.getElementById("codeEditor");
+      const lineNumbers = document.getElementById("lineNumbers");
+      const previewFrame = document.getElementById("previewFrame");
+      const liveCheck = document.getElementById("liveCheck");
+      const liveStatus = document.getElementById("liveStatus");
+      const runBtn = document.getElementById("runBtn");
+      const copyBtn = document.getElementById("copyBtn");
+      const downloadBtn = document.getElementById("downloadBtn");
+      const resetBtn = document.getElementById("resetBtn");
+      const cursorStat = document.getElementById("cursorStat");
+      const linesStat = document.getElementById("linesStat");
+      const charsStat = document.getElementById("charsStat");
+      const toast = document.getElementById("toast");
+      const viewButtons = document.querySelectorAll(".view-btn");
+
+      let toastTimeout = null;
+      let previewTimeout = null;
+
+      function showToast(text) {
+        toast.textContent = text;
+        toast.classList.add("show");
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toast.classList.remove("show");
+        }, 2000);
+      }
+
+      // Aggiorna numerazione righe e statistiche
+      function updateLines() {
+        const text = codeEditor.value;
+        const totalLines = text.split("\n").length;
+        let buffer = "";
+        for (let i = 1; i <= totalLines; i++) {
+          buffer += i + "\n";
+        }
+        lineNumbers.textContent = buffer;
+        linesStat.textContent = totalLines + (totalLines === 1 ? " riga" : " righe");
+        charsStat.textContent = text.length + (text.length === 1 ? " carattere" : " caratteri");
+        updateCursor();
+      }
+
+      // Aggiorna posizione del cursore
+      function updateCursor() {
+        const pos = codeEditor.selectionStart || 0;
+        const before = codeEditor.value.slice(0, pos);
+        const lines = before.split("\n");
+        const row = lines.length;
+        const col = lines[lines.length - 1].length + 1;
+        cursorStat.textContent = "Riga " + row + ", Colonna " + col;
+      }
+
+      // Aggiorna l'anteprima nell'iframe tramite srcdoc
+      function updatePreview() {
+        previewFrame.srcdoc = codeEditor.value;
+      }
+
+      // Sincronizzazione scroll verticale
+      codeEditor.addEventListener("scroll", () => {
+        lineNumbers.scrollTop = codeEditor.scrollTop;
+      });
+
+      // Gestione input nell'editor
+      codeEditor.addEventListener("input", () => {
+        updateLines();
+        if (liveCheck.checked) {
+          if (previewTimeout) clearTimeout(previewTimeout);
+          previewTimeout = setTimeout(updatePreview, 250);
+        }
+      });
+
+      codeEditor.addEventListener("click", updateCursor);
+      codeEditor.addEventListener("keyup", updateCursor);
+
+      // Supporto tasto Tab (2 spazi) e Ctrl/Cmd+Invio
+      codeEditor.addEventListener("keydown", (e) => {
+        if (e.key === "Tab") {
+          e.preventDefault();
+          const start = codeEditor.selectionStart;
+          const end = codeEditor.selectionEnd;
+          codeEditor.value = codeEditor.value.substring(0, start) + "  " + codeEditor.value.substring(end);
+          codeEditor.selectionStart = codeEditor.selectionEnd = start + 2;
+          updateLines();
+          if (liveCheck.checked) updatePreview();
+        } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          e.preventDefault();
+          updatePreview();
+          showToast("Anteprima eseguita");
+        }
+      });
+
+      // Toggle Live
+      liveCheck.addEventListener("change", () => {
+        if (liveCheck.checked) {
+          liveStatus.textContent = "Aggiornamento automatico";
+          updatePreview();
+          showToast("Modalità Live attiva");
+        } else {
+          liveStatus.textContent = "Modalità manuale";
+          showToast("Modalità Live disattivata");
+        }
+      });
+
+      // Pulsante Esegui
+      runBtn.addEventListener("click", () => {
+        updatePreview();
+        showToast("Anteprima aggiornata");
+      });
+
+      // Pulsante Copia (compatibile con iFrame tramite execCommand)
+      copyBtn.addEventListener("click", () => {
+        try {
+          codeEditor.focus();
+          codeEditor.select();
+          codeEditor.setSelectionRange(0, codeEditor.value.length);
+          const ok = document.execCommand("copy");
+          if (window.getSelection) {
+            window.getSelection().removeAllRanges();
+          }
+          showToast(ok ? "Codice copiato negli appunti" : "Copia non riuscita");
+        } catch (err) {
+          showToast("Errore durante la copia");
+        }
+      });
+
+      // Pulsante Scarica index.html
+      downloadBtn.addEventListener("click", () => {
+        try {
+          const blob = new Blob([codeEditor.value], { type: "text/html;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "index.html";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          showToast("Download di index.html avviato");
+        } catch (err) {
+          showToast("Errore durante il download");
+        }
+      });
+
+      // Pulsante Ripristina
+      resetBtn.addEventListener("click", () => {
+        codeEditor.value = INITIAL_TEMPLATE;
+        codeEditor.scrollTop = 0;
+        lineNumbers.scrollTop = 0;
+        codeEditor.setSelectionRange(0, 0);
+        updateLines();
+        updatePreview();
+        showToast("Template iniziale ripristinato");
+      });
+
+      // Cambio modalità vista
+      viewButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mode = btn.getAttribute("data-mode");
+          viewButtons.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+
+          workspace.className = "";
+          if (mode === "code") {
+            workspace.classList.add("mode-code");
+          } else if (mode === "preview") {
+            workspace.classList.add("mode-preview");
+            updatePreview();
+          }
+        });
+      });
+
+      // Avvio immediato
+      codeEditor.value = INITIAL_TEMPLATE;
+      updateLines();
+      updatePreview();
+    })();
+  </script>
+</body>
+</html>
