@@ -4,8 +4,6 @@ Un esecutore universale di codice **Python 3.12** interamente client-side, basat
 
 ▶️ **Provalo subito online:** <https://michelecampofredano.github.io/py_runner_online/>
 
-📈Ⓡ **Prova anche la versione R:**<https://github.com/michelecampofredano/py_runner_online/blob/main/r_runner_online/README.md>
-
 ## ✨ Funzionalità principali
 
 * **Esecuzione Python 100% nel browser:** Utilizza Pyodide v0.26.4 per eseguire script Python direttamente lato client, senza costi di server o configurazioni complesse.
@@ -93,12 +91,16 @@ Il progetto è composto da un **singolo file (`index.html`)** privo di dipendenz
 
 4. Dopo pochi istanti la tua istanza sarà attiva su `https://<tuo-username>.github.io/<nome-repo>/`.
 
+
+## 📈Ⓡ  Versione R
+**Prova anche la versione R:**<https://github.com/michelecampofredano/py_runner_online/blob/main/r_runner_online/README.md>
+
 ## 👤 Autore e Repository
 
-* **Ideato e sviluppato da:** Michele C.
+**Ideato e sviluppato da:** Michele C.
 
-* **Repository GitHub:** <https://github.com/michelecampofredano/py_runner_online>
+**Repository GitHub:** <https://github.com/michelecampofredano/py_runner_online>
 
-* **Demo Live:** <https://michelecampofredano.github.io/py_runner_online/>
+**Demo Live:** <https://michelecampofredano.github.io/py_runner_online/>
 
-* **Portfolio dell'autore:** <https://michelecampofredano.github.io/michele.campofredano/>
+**Portfolio dell'autore:** <https://michelecampofredano.github.io/michele.campofredano/>
