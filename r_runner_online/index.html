@@ -437,7 +437,7 @@ if (requireNamespace("igraph", quietly = TRUE)) {
   </main>
 
   <footer>
-    Sito ideato e di proprietà di Michele C. (visita il progetto su GitHub: <a href="https://github.com/michelecampofredano/py_runner_online/tree/main/r_runner_online" target="_blank" rel="noopener noreferrer">https://github.com/michelecampofredano/py_runner_online/tree/main/r_runner_online/</a>)
+    Sito ideato e di proprietà di Michele C. (visita il progetto su GitHub: <a href="https://github.com/michelecampofredano/py_runner_online/tree/main/r_runner_online/" target="_blank" rel="noopener noreferrer">https://github.com/michelecampofredano/py_runner_online/tree/main/r_runner_online/</a>)
   </footer>
 
   <script type="module">
@@ -477,6 +477,21 @@ if (requireNamespace("igraph", quietly = TRUE)) {
     let shelter = null;
     let isReady = false;
 
+    function safeToString(val) {
+      if (val === null || val === undefined) return "";
+      if (typeof val === "string") return val;
+      if (typeof val === "number" || typeof val === "boolean") return String(val);
+      if (typeof val === "object") {
+        if (typeof val.message === "string") return val.message;
+        try {
+          return JSON.stringify(val);
+        } catch (_) {
+          return Object.prototype.toString.call(val);
+        }
+      }
+      return Object.prototype.toString.call(val);
+    }
+
     function setStatus(state, text) {
       dot.className = "dot " + (state === "ready" ? "ready" : state === "error" ? "error" : "");
       statusLabel.textContent = text;
@@ -492,7 +507,7 @@ if (requireNamespace("igraph", quietly = TRUE)) {
     function appendLog(text, cls = "") {
       const span = document.createElement("span");
       if (cls) span.className = cls;
-      span.textContent = text + "\n";
+      span.textContent = safeToString(text) + "\n";
       consoleEl.appendChild(span);
       consoleEl.scrollTop = consoleEl.scrollHeight;
     }
@@ -538,7 +553,7 @@ if (requireNamespace("igraph", quietly = TRUE)) {
         sourceStatus.textContent = "Caricato da URL esterno";
         appendLog("[Origine] Script caricato nell'editor. Premi Esegui per lanciarlo.", "ok");
       } catch (err) {
-        appendLog(`[Errore URL] ${err.message || err}`, "err");
+        appendLog(`[Errore URL] ${safeToString(err)}`, "err");
       } finally {
         loadUrlBtn.disabled = false;
       }
@@ -562,7 +577,7 @@ if (requireNamespace("igraph", quietly = TRUE)) {
         appendLog(`[Pacchetti] Installazione completata: ${pkgs.join(", ")}`, "ok");
         setStatus("ready", "webR connesso e pronto");
       } catch (err) {
-        appendLog(`[Errore installazione] ${err.message || err}`, "err");
+        appendLog(`[Errore installazione] ${safeToString(err)}`, "err");
         setStatus("error", "Errore pacchetti");
       } finally {
         setControlsEnabled(true);
@@ -572,7 +587,6 @@ if (requireNamespace("igraph", quietly = TRUE)) {
     async function runCurrentEditorCode() {
       if (!isReady || !webR || !shelter) return;
 
-      // Legge sempre e solo il codice attuale presente nella finestra dell'editor
       const currentCode = editor.value;
       if (!currentCode.trim()) {
         clearOutput();
@@ -585,7 +599,10 @@ if (requireNamespace("igraph", quietly = TRUE)) {
       setStatus("loading", "Esecuzione script R...");
 
       try {
+        // Chiude eventuali dispositivi grafici rimasti aperti prima di aprirne uno pulito
+        await webR.evalRVoid('while (dev.cur() > 1) dev.off()');
         await webR.evalRVoid("webr::canvas(width = 700, height = 440)");
+
         const result = await shelter.captureR(currentCode, {
           withAutoprint: true,
           captureStreams: true,
@@ -599,9 +616,9 @@ if (requireNamespace("igraph", quietly = TRUE)) {
           } else if (out.type === "stderr") {
             appendLog(out.data, "err");
           } else if (out.type === "message") {
-            appendLog(out.data.message || String(out.data), "sys");
+            appendLog(safeToString(out.data), "sys");
           } else if (out.type === "warning") {
-            appendLog("Warning: " + (out.data.message || String(out.data)), "err");
+            appendLog("Warning: " + safeToString(out.data), "err");
           }
         }
 
@@ -613,13 +630,15 @@ if (requireNamespace("igraph", quietly = TRUE)) {
           plotBox.classList.add("active");
         }
 
-        await webR.evalRVoid('if (names(dev.cur()) != "null device") dev.off()');
+        await webR.evalRVoid('while (dev.cur() > 1) dev.off()');
         setStatus("ready", "webR connesso e pronto");
       } catch (err) {
-        appendLog(`[Errore R] ${err.message || err}`, "err");
+        appendLog(`[Errore R] ${safeToString(err)}`, "err");
         setStatus("error", "Errore di esecuzione");
       } finally {
-        await shelter.purge();
+        try {
+          await shelter.purge();
+        } catch (_) {}
         setControlsEnabled(true);
       }
     }
@@ -687,8 +706,6 @@ if (requireNamespace("igraph", quietly = TRUE)) {
           await loadExternalScript(paramScript);
         }
 
-        // baseUrl esplicito evita l'errore "Failed to construct 'URL': Invalid base URL"
-        // anche quando la pagina viene aperta dentro iframe o ambienti particolari
         webR = new WebR({
           baseUrl: "https://webr.r-wasm.org/latest/",
           channelType: 3
@@ -708,7 +725,7 @@ if (requireNamespace("igraph", quietly = TRUE)) {
       } catch (err) {
         isReady = false;
         setStatus("error", "Errore connessione webR");
-        appendLog(`[Errore webR] ${err.message || err}`, "err");
+        appendLog(`[Errore webR] ${safeToString(err)}`, "err");
       }
     })();
   </script>
