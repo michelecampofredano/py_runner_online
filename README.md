@@ -3,7 +3,7 @@
 Un esecutore universale di codice **Python 3.12** interamente client-side, basato su **Pyodide (WebAssembly)** e ospitabile gratuitamente su **GitHub Pages** senza alcun server backend. Ho deciso di crearlo dopo la chiusura dell'insostituibile Trinket.
 
 ▶️ **Provalo subito online:** <https://michelecampofredano.github.io/py_runner_online/> <br>
-    **basic version:** <https://michelecampofredano.github.io/py_runner_online/basicVersion.html/>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;**basic version:** <https://michelecampofredano.github.io/py_runner_online/basicVersion.html/>
 
 ## ✨ Funzionalità principali
 
