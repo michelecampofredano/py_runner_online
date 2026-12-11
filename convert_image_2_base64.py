@@ -1,14 +1,16 @@
 """
-Converte un'immagine da URL online (JPG, PNG, WebP...) in un avatar quadrato 600x600 WebP,
+Converte un'immagine da URL online o da file locale (JPG, PNG, WebP...) in un avatar quadrato 600x600 WebP,
 la codifica in base64, la copia negli appunti del browser e mostra l'anteprima.
 """
 
+import asyncio
 import base64
 import io
 import urllib.parse
 import numpy as np
 from PIL import Image, ImageOps
 import matplotlib.pyplot as plt
+from pyodide.ffi import create_proxy
 from pyodide.http import pyfetch
 import js
 
@@ -66,6 +68,59 @@ async def scarica_immagine_bytes(url: str) -> bytes:
         )
 
 
+async def scegli_file_locale() -> tuple[str, bytes] | tuple[None, None]:
+    fut = asyncio.get_running_loop().create_future()
+    inp = js.document.createElement("input")
+    inp.type = "file"
+    inp.accept = "image/*"
+    inp.style.display = "none"
+    js.document.body.appendChild(inp)
+
+    proxies = []
+
+    def pulisci():
+        if inp.parentNode:
+            js.document.body.removeChild(inp)
+        for p in proxies:
+            p.destroy()
+
+    def on_change(event):
+        if inp.files.length > 0:
+            file = inp.files.item(0)
+            nome_file = str(file.name)
+            reader = js.FileReader.new()
+
+            def on_load(e):
+                if not fut.done():
+                    dati = bytes(js.Uint8Array.new(e.target.result).to_py())
+                    fut.set_result((nome_file, dati))
+                pulisci()
+
+            p_load = create_proxy(on_load)
+            proxies.append(p_load)
+            reader.onload = p_load
+            reader.readAsArrayBuffer(file)
+        else:
+            if not fut.done():
+                fut.set_result((None, None))
+            pulisci()
+
+    def on_cancel(event):
+        if not fut.done():
+            fut.set_result((None, None))
+        pulisci()
+
+    p_change = create_proxy(on_change)
+    p_cancel = create_proxy(on_cancel)
+    proxies.extend([p_change, p_cancel])
+
+    inp.addEventListener("change", p_change)
+    inp.addEventListener("cancel", p_cancel)
+    inp.click()
+
+    return await fut
+
+
 def crea_avatar_da_bytes(img_bytes: bytes) -> tuple[bytes, Image.Image]:
     im = Image.open(io.BytesIO(img_bytes))
     im = ImageOps.exif_transpose(im).convert("RGB")
@@ -105,13 +160,25 @@ def copia_negli_appunti_browser(testo: str) -> bool:
         return False
 
 
-# Chiede l'URL tramite la barra di input interattivo della console
-url_immagine = input("Incolla il link URL dell'immagine da convertire: ").strip()
+# Chiede la modalita' tramite la barra di input interattivo della console
+scelta = input("Scegli modalita' (1 = file locale, 2 = link URL online): ").strip()
+dati_imm = None
 
-if not url_immagine:
-    print("Nessun URL inserito. Operazione annullata.")
+if scelta == "1":
+    print("Apertura finestra di selezione file...")
+    nome_file, dati_imm = await scegli_file_locale()
+    if dati_imm:
+        print(f"File caricato: {nome_file}")
+elif scelta == "2":
+    url_immagine = input("Incolla il link URL dell'immagine da convertire: ").strip()
+    if url_immagine:
+        dati_imm = await scarica_immagine_bytes(url_immagine)
+elif scelta.startswith(("http://", "https://")):
+    dati_imm = await scarica_immagine_bytes(scelta)
+
+if not dati_imm:
+    print("Nessun URL inserito o file non selezionato. Operazione annullata.")
 else:
-    dati_imm = await scarica_immagine_bytes(url_immagine)
     dati_webp, avatar_img = crea_avatar_da_bytes(dati_imm)
 
     b64 = base64.b64encode(dati_webp).decode("ascii")
