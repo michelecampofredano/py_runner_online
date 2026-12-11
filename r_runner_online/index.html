@@ -281,16 +281,46 @@
     .plot-box {
       display: none;
       flex-direction: column;
-      justify-content: center;
+      justify-content: flex-start;
       align-items: center;
       background: #ffffff;
       border-top: 1px solid var(--border);
-      padding: 8px;
+      padding: 6px 8px 8px;
       max-height: 56%;
       overflow: auto;
     }
 
     .plot-box.active { display: flex; }
+
+    .plot-box-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 5px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 0.75rem;
+      color: #475569;
+      flex-shrink: 0;
+    }
+
+    .plot-close-btn {
+      background: #e2e8f0;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 2px 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .plot-close-btn:hover {
+      background: #cbd5e1;
+      border-color: #94a3b8;
+      color: #0f172a;
+    }
 
     canvas#plotCanvas {
       max-width: 100%;
@@ -573,6 +603,10 @@ if (requireNamespace("igraph", quietly = TRUE)) {
       <div class="output-wrap">
         <pre id="console"></pre>
         <div class="plot-box" id="plotBox">
+          <div class="plot-box-bar">
+            <span>Grafico R</span>
+            <button type="button" id="closePlotBtn" class="plot-close-btn" title="Chiudi il riquadro grafico mantenendo la cronologia della console">✕ Chiudi grafico</button>
+          </div>
           <canvas id="plotCanvas" width="700" height="440"></canvas>
         </div>
       </div>
@@ -628,6 +662,7 @@ if (requireNamespace("igraph", quietly = TRUE)) {
     const sourceStatus = document.getElementById("sourceStatus");
     const consoleEl = document.getElementById("console");
     const plotBox = document.getElementById("plotBox");
+    const closePlotBtn = document.getElementById("closePlotBtn");
     const plotCanvas = document.getElementById("plotCanvas");
     const plotCtx = plotCanvas.getContext("2d");
 
@@ -719,9 +754,13 @@ if (requireNamespace("igraph", quietly = TRUE)) {
       consoleEl.scrollTop = consoleEl.scrollHeight;
     }
 
+    function closePlotBox() {
+      plotBox.classList.remove("active");
+    }
+
     function clearOutput() {
       consoleEl.textContent = "";
-      plotBox.classList.remove("active");
+      closePlotBox();
       plotCtx.clearRect(0, 0, plotCanvas.width, plotCanvas.height);
     }
 
@@ -1026,7 +1065,7 @@ if (requireNamespace("igraph", quietly = TRUE)) {
     });
 
     clearOutputBtn.addEventListener("click", clearOutput);
-
+    closePlotBtn.addEventListener("click", closePlotBox);
     loadUrlBtn.addEventListener("click", () => loadExternalScript(scriptUrlInput.value));
     scriptUrlInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
