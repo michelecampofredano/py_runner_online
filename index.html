@@ -40,35 +40,76 @@
 </head>
 <body class="bg-vscode-bg text-neutral-200 font-sans min-h-screen lg:h-screen flex flex-col p-3 sm:p-4 lg:overflow-hidden select-none">
 
-    <!-- Barra superiore di controllo -->
-    <header id="topHeader" class="bg-vscode-panel border border-vscode-border rounded-lg p-3 mb-3 flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 shadow-lg shrink-0">
-        <div class="flex items-center gap-2 flex-1 min-w-0">
-            <span class="bg-vscode-accent/20 text-blue-400 border border-blue-500/30 px-2.5 py-1.5 rounded-md text-xs font-semibold tracking-wide shrink-0 hidden sm:inline-block">
-                PYTHON 3.12
+    <!-- Barra superiore principale: Stato, Pacchetti manuali & Esecuzione -->
+    <header id="topHeader" class="bg-vscode-panel border border-vscode-border rounded-lg p-3 mb-2 flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-2.5 shadow-lg shrink-0">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <span class="bg-vscode-accent/20 text-blue-400 border border-blue-500/30 px-2.5 py-1.5 rounded-md text-xs font-semibold tracking-wide shrink-0">
+                PYTHON 3.12 (Pyodide)
             </span>
-            <input 
-                type="text" 
-                id="urlInput" 
-                value="https://github.com/michelecampofredano/bollettino_covid_giornaliero/blob/main/bollettino_covid.py" 
-                placeholder="Incolla URL GitHub (blob o raw)..."
-                class="w-full bg-vscode-bg border border-vscode-border focus:border-vscode-accent focus:outline-none rounded-md px-3 py-2 text-xs sm:text-sm font-mono text-neutral-200 placeholder-neutral-500 transition-colors"
-            >
+            <div class="flex items-center gap-2 text-xs text-neutral-300">
+                <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+                <span id="pyodideStatus" class="font-mono">Runtime: Inizializzazione...</span>
+            </div>
         </div>
 
-        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- Installazione manuale pacchetti PyPI / Pyodide -->
+            <div class="flex items-center gap-1.5 flex-1 sm:flex-none">
+                <input 
+                    type="text" 
+                    id="pkgInput" 
+                    placeholder="Pacchetto (es. igraph, numpy)" 
+                    title="Nomi pacchetti Python separati da virgola (installa via Pyodide/micropip)"
+                    class="w-full sm:w-44 bg-vscode-bg border border-vscode-border focus:border-vscode-accent focus:outline-none rounded-md px-2.5 py-1.5 text-xs font-mono text-neutral-200 placeholder-neutral-500"
+                >
+                <button 
+                    id="installPkgBtn"
+                    type="button"
+                    onclick="installManualPackages()" 
+                    disabled
+                    class="bg-neutral-700 hover:bg-neutral-600 disabled:bg-neutral-800 disabled:text-neutral-500 disabled:cursor-not-allowed text-neutral-100 font-medium text-xs px-3 py-1.5 rounded-md transition-colors cursor-pointer border border-neutral-600 shrink-0"
+                >
+                    Installa
+                </button>
+            </div>
+
             <button 
-                onclick="loadFromUrl()" 
-                class="flex-1 sm:flex-none bg-neutral-700 hover:bg-neutral-600 active:scale-[0.98] text-neutral-100 font-medium text-xs sm:text-sm px-3.5 py-2 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 border border-neutral-600"
+                type="button"
+                onclick="clearEditor()" 
+                class="bg-neutral-800 hover:bg-neutral-700 active:scale-[0.98] text-neutral-300 font-medium text-xs px-3 py-1.5 rounded-md transition-all cursor-pointer border border-vscode-border"
+                title="Svuota l'editor di codice"
             >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
-                Carica Script
+                Svuota Editor
+            </button>
+
+            <button 
+                type="button"
+                onclick="clearConsole()" 
+                class="bg-neutral-800 hover:bg-neutral-700 active:scale-[0.98] text-neutral-300 font-medium text-xs px-3 py-1.5 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1 border border-vscode-border"
+                title="Cancella tutta la cronologia della console e il grafico"
+            >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                Pulisci Console
+            </button>
+
+            <button 
+                id="runSelBtn" 
+                type="button"
+                onclick="runSelectedOrLine(false)" 
+                disabled
+                title="Esegue esattamente il testo selezionato col mouse oppure la riga/blocco corrente e avanza (Ctrl+Shift+Invio)"
+                class="bg-neutral-700 hover:bg-neutral-600 disabled:bg-neutral-800 disabled:text-neutral-500 disabled:cursor-not-allowed active:scale-[0.98] text-neutral-100 font-medium text-xs px-3 py-1.5 rounded-md transition-all cursor-pointer border border-neutral-600"
+            >
+                ▶ Esegui riga / selezione
             </button>
 
             <button 
                 id="runBtn" 
+                type="button"
                 onclick="runCode(false)" 
                 disabled
-                class="flex-1 sm:flex-none bg-vscode-accent hover:bg-vscode-accentHover disabled:bg-neutral-700 disabled:text-neutral-400 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-xs sm:text-sm px-4 py-2 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+                title="Esegue tutto lo script nell'editor (Ctrl+Invio)"
+                class="bg-vscode-accent hover:bg-vscode-accentHover disabled:bg-neutral-700 disabled:text-neutral-400 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-xs sm:text-sm px-3.5 py-1.5 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
             >
                 <span id="runSpinner" class="animate-spin inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full"></span>
                 <span id="runBtnText">Caricamento Python...</span>
@@ -76,38 +117,67 @@
 
             <button 
                 id="runFixBtn" 
+                type="button"
                 onclick="runCode(true)" 
                 disabled
                 title="Esegue intercettando le chiamate HTTPS/HTTP (urllib, requests, pandas) tramite browser e proxy CORS automatico"
-                class="flex-1 sm:flex-none bg-amber-600 hover:bg-amber-500 disabled:bg-neutral-700 disabled:text-neutral-400 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1 shadow-sm"
+                class="bg-amber-600 hover:bg-amber-500 disabled:bg-neutral-700 disabled:text-neutral-400 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-xs px-3 py-1.5 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1 shadow-sm"
             >
                 <span>⚡ Fix HTTPS</span>
-            </button>
-
-            <button 
-                onclick="clearConsole()" 
-                class="flex-1 sm:flex-none bg-neutral-800 hover:bg-neutral-700 active:scale-[0.98] text-neutral-300 font-medium text-xs sm:text-sm px-3.5 py-2 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 border border-vscode-border"
-                title="Svuota la console"
-            >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                Pulisci Console
             </button>
         </div>
     </header>
 
-    <!-- Area di lavoro principale: Editor + Console -->
+    <!-- Barra sorgente script: URL online, Sfoglia GitHub & Ripristino -->
+    <div id="sourceBar" class="bg-vscode-panel border border-vscode-border rounded-lg px-3 py-2 mb-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shadow shrink-0">
+        <label for="urlInput" class="text-xs text-neutral-400 shrink-0 font-medium">Script online:</label>
+        <input 
+            type="text" 
+            id="urlInput" 
+            value="https://github.com/michelecampofredano/bollettino_covid_giornaliero/blob/main/bollettino_covid.py" 
+            placeholder="Incolla URL GitHub (blob o raw) oppure URL di un file/testo Python online..."
+            class="flex-1 bg-vscode-bg border border-vscode-border focus:border-vscode-accent focus:outline-none rounded-md px-3 py-1.5 text-xs font-mono text-neutral-200 placeholder-neutral-500 transition-colors"
+        >
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button 
+                type="button"
+                onclick="loadFromUrl()" 
+                class="bg-neutral-700 hover:bg-neutral-600 active:scale-[0.98] text-neutral-100 font-medium text-xs px-3 py-1.5 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 border border-neutral-600"
+            >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Carica da URL
+            </button>
+            <button 
+                type="button"
+                onclick="openGithubModal()" 
+                class="bg-neutral-700 hover:bg-neutral-600 active:scale-[0.98] text-neutral-100 font-medium text-xs px-3 py-1.5 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 border border-neutral-600"
+            >
+                📂 Sfoglia GitHub
+            </button>
+            <button 
+                type="button"
+                onclick="resetDefaultExample()" 
+                class="bg-neutral-800 hover:bg-neutral-700 active:scale-[0.98] text-neutral-300 font-medium text-xs px-3 py-1.5 rounded-md transition-all cursor-pointer border border-vscode-border"
+            >
+                Ripristina esempio
+            </button>
+        </div>
+    </div>
+
+    <!-- Area di lavoro principale: Editor + Console/Grafici -->
     <main id="mainWorkspace" class="grid grid-cols-1 lg:grid-cols-2 gap-3 flex-1 min-h-0">
         
         <!-- Pannello Sinistro: Editor Codice Python -->
-        <section id="editorPanel" class="bg-vscode-panel border border-vscode-border rounded-lg flex flex-col overflow-hidden shadow-lg min-h-[250px]">
+        <section id="editorPanel" class="bg-vscode-panel border border-vscode-border rounded-lg flex flex-col overflow-hidden shadow-lg min-h-[240px]">
             <div class="bg-vscode-header border-b border-vscode-border px-3.5 py-2 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
                     <h2 class="text-xs sm:text-sm font-semibold text-neutral-200 tracking-wide">Codice Python</h2>
                 </div>
                 <div class="flex items-center gap-3">
-                    <span id="scriptStatus" class="text-xs font-medium text-emerald-400">In attesa...</span>
+                    <span id="scriptStatus" class="text-xs font-medium text-emerald-400">Esempio iniziale</span>
                     <button 
+                        type="button"
                         onclick="copyCode()" 
                         id="copyBtn"
                         class="text-xs text-neutral-400 hover:text-white bg-neutral-700/60 hover:bg-neutral-700 px-2 py-1 rounded transition-colors cursor-pointer"
@@ -119,24 +189,46 @@
             <textarea 
                 id="codeEditor" 
                 spellcheck="false" 
-                placeholder="Scrivi o carica qui il tuo codice Python..."
+                placeholder="Scrivi, incolla o carica qui il tuo codice Python..."
                 class="flex-1 w-full bg-vscode-bg text-[#9cdcfe] font-mono text-xs sm:text-sm leading-relaxed p-3.5 resize-none focus:outline-none select-text overflow-auto"
-            ></textarea>
+            ># Esempio Python 3.12 con Pyodide (città italiane e analisi dati)
+# 1. Premi "▶ Esegui Codice" (Ctrl+Invio) per eseguire tutto lo script.
+# 2. Seleziona una o più righe col mouse e premi "▶ Esegui riga / selezione" (Ctrl+Shift+Invio).
+# 3. Puoi installare pacchetti aggiuntivi (es. igraph, matplotlib) dalla barra in alto.
+
+import sys
+import statistics
+
+print("Versione Python attiva:", sys.version.split()[0])
+
+citta = ["Roma", "Milano", "Napoli", "Torino", "Firenze", "Bologna", "Venezia"]
+pop_migliaia = [2755, 1371, 913, 848, 362, 390, 250]
+
+for nome, pop in zip(citta, pop_migliaia):
+    print(f" - {nome:<10}: {pop:>4} mila abitanti")
+
+media = round(statistics.mean(pop_migliaia), 1)
+print(f"\nPopolazione media: {media} mila abitanti")
+</textarea>
         </section>
 
-        <!-- Pannello Destro: Console di Output -->
-        <section id="consolePanel" class="bg-vscode-panel border border-vscode-border rounded-lg flex flex-col overflow-hidden shadow-lg min-h-[250px]">
+        <!-- Pannello Destro: Console di Output & Grafici -->
+        <section id="consolePanel" class="bg-vscode-panel border border-vscode-border rounded-lg flex flex-col overflow-hidden shadow-lg min-h-[240px]">
             <div class="bg-vscode-header border-b border-vscode-border px-3.5 py-2 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                    <h2 class="text-xs sm:text-sm font-semibold text-neutral-200 tracking-wide">Console Output</h2>
+                    <h2 class="text-xs sm:text-sm font-semibold text-neutral-200 tracking-wide">Console Output &amp; Grafici</h2>
                 </div>
-                <span id="pyodideStatus" class="text-xs text-neutral-400 font-mono">Runtime: Inizializzazione...</span>
+                <span class="text-xs text-neutral-400 font-mono">stdout / stderr / matplotlib</span>
             </div>
             <pre 
                 id="console" 
                 class="flex-1 w-full bg-vscode-console text-neutral-300 font-mono text-xs sm:text-sm leading-relaxed p-3.5 overflow-auto whitespace-pre-wrap break-words select-text m-0"
             ></pre>
+            <!-- Riquadro grafico matplotlib (appare automaticamente se lo script genera plot) -->
+            <div id="plotBox" class="hidden bg-white border-t border-vscode-border p-2 max-h-[55%] overflow-auto flex flex-col items-center justify-center shrink-0">
+                <img id="plotImage" alt="Grafico Matplotlib" class="max-w-full h-auto rounded shadow-sm" />
+            </div>
             <!-- Barra di input interattivo per la funzione input() di Python -->
             <div id="consoleInputBar" class="hidden bg-[#181818] border-t border-amber-500/50 px-3 py-2 flex items-center gap-2 shrink-0">
                 <span id="consolePromptLabel" class="text-xs font-mono text-amber-400 shrink-0 max-w-[45%] truncate">&gt;</span>
@@ -199,6 +291,7 @@
                 </label>
 
                 <button 
+                    type="button"
                     onclick="generateIframeCode()" 
                     class="bg-vscode-accent hover:bg-vscode-accentHover active:scale-[0.98] text-white font-semibold text-xs px-3.5 py-1.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
                 >
@@ -217,6 +310,7 @@
                 class="flex-1 bg-vscode-console border border-vscode-border rounded px-3 py-1.5 text-xs font-mono text-emerald-400 select-all focus:outline-none"
             >
             <button 
+                type="button"
                 onclick="copyIframeCode()" 
                 id="copyIframeBtn"
                 class="bg-neutral-700 hover:bg-neutral-600 text-white font-medium text-xs px-3 py-1.5 rounded transition-colors cursor-pointer shrink-0"
@@ -238,16 +332,81 @@
         >https://github.com/michelecampofredano/py_runner_online</a>)
     </footer>
 
+    <!-- Finestra modale per navigare nelle cartelle GitHub e aprire file locali -->
+    <div id="githubModal" class="hidden fixed inset-0 bg-black/75 z-50 items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="ghModalTitle">
+        <div class="bg-vscode-panel border border-vscode-border rounded-xl w-full max-w-2xl max-h-[84vh] flex flex-col shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between px-4 py-3 bg-vscode-header border-b border-vscode-border">
+                <span id="ghModalTitle" class="text-sm font-semibold text-neutral-100">📂 Esplora repository GitHub</span>
+                <button type="button" onclick="closeGithubModal()" class="text-neutral-400 hover:text-white bg-neutral-700/60 hover:bg-neutral-700 px-2.5 py-1 rounded text-xs cursor-pointer">✕</button>
+            </div>
+            <div class="flex flex-wrap gap-2 p-3 bg-[#1b1b1c] border-b border-vscode-border">
+                <input 
+                    type="text" 
+                    id="ghRepoInput" 
+                    value="michelecampofredano/py_runner_online" 
+                    placeholder="utente/repository (es. michelecampofredano/py_runner_online)" 
+                    class="flex-1 min-w-[180px] bg-vscode-bg border border-vscode-border focus:border-vscode-accent focus:outline-none rounded-md px-2.5 py-1.5 text-xs font-mono text-neutral-200"
+                >
+                <input 
+                    type="text" 
+                    id="ghBranchInput" 
+                    value="main" 
+                    placeholder="branch" 
+                    class="w-24 bg-vscode-bg border border-vscode-border focus:border-vscode-accent focus:outline-none rounded-md px-2.5 py-1.5 text-xs font-mono text-neutral-200"
+                >
+                <button 
+                    type="button" 
+                    onclick="loadGithubDirectory('')" 
+                    class="bg-vscode-accent hover:bg-vscode-accentHover text-white font-semibold text-xs px-3 py-1.5 rounded-md cursor-pointer"
+                >
+                    Apri repo
+                </button>
+            </div>
+            <div id="ghBreadcrumbs" class="flex flex-wrap items-center gap-1.5 px-3.5 py-2 text-xs text-neutral-400 bg-vscode-bg border-b border-vscode-border"></div>
+            <ul id="ghFileList" class="list-none m-0 p-2 overflow-y-auto flex-1 flex flex-col gap-1"></ul>
+            <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-vscode-header border-t border-vscode-border text-xs text-neutral-400">
+                <span id="ghModalStatus">Seleziona una cartella o uno script .py</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <input type="file" id="localFileInput" accept=".py,.pyw,.ipynb,.txt,text/plain" class="hidden" />
+                    <button 
+                        type="button" 
+                        onclick="triggerLocalFilePicker()" 
+                        class="bg-neutral-700 hover:bg-neutral-600 text-neutral-100 font-medium text-xs px-2.5 py-1.5 rounded-md border border-neutral-600 cursor-pointer"
+                        title="Carica uno script .py o di testo direttamente dal tuo computer"
+                    >
+                        💻 Apri un file locale
+                    </button>
+                    <button 
+                        type="button" 
+                        onclick="openGithubFolderOnWeb()" 
+                        class="bg-neutral-800 hover:bg-neutral-700 text-neutral-200 font-medium text-xs px-2.5 py-1.5 rounded-md border border-vscode-border cursor-pointer"
+                        title="Apre la cartella corrente su GitHub per caricare nuovi file nel repository"
+                    >
+                        Carica nuovi file su GitHub ↗
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
         let pyodide = null;
+        let currentGhPath = '';
         const consoleEl = document.getElementById('console');
         const codeEditor = document.getElementById('codeEditor');
+        const DEFAULT_PYTHON_EXAMPLE = codeEditor.value;
+
         const runBtn = document.getElementById('runBtn');
+        const runSelBtn = document.getElementById('runSelBtn');
         const runFixBtn = document.getElementById('runFixBtn');
+        const installPkgBtn = document.getElementById('installPkgBtn');
         const runBtnText = document.getElementById('runBtnText');
         const runSpinner = document.getElementById('runSpinner');
         const statusEl = document.getElementById('scriptStatus');
+        const statusDot = document.getElementById('statusDot');
         const pyodideStatusEl = document.getElementById('pyodideStatus');
+        const plotBox = document.getElementById('plotBox');
+        const plotImage = document.getElementById('plotImage');
 
         /**
          * Genera il tag <iframe> embeddabile in stile Trinket con l'URL dello script corrente e le opzioni scelte
@@ -261,7 +420,6 @@
             const fixHttps = document.getElementById('embedFixHttps').checked;
             const hideBar = document.getElementById('embedHideBar').checked;
 
-            // Determina l'URL base della pagina pubblicata (con fallback alla GitHub Page del progetto se aperto in locale/preview)
             let baseUrl = window.location.href.split('?')[0].split('#')[0];
             if (baseUrl.startsWith('about:') || baseUrl.startsWith('blob:') || baseUrl.startsWith('file:')) {
                 baseUrl = 'https://michelecampofredano.github.io/py_runner_online/';
@@ -298,30 +456,52 @@
         }
 
         /**
-         * Aggiunge una riga formattata alla console HTML
-         * @param {string} text - Testo da stampare
-         * @param {'stdout' | 'stderr' | 'system'} type - Tipologia del messaggio
+         * Aggiunge una riga formattata alla console HTML preservando tutta la cronologia
          */
         function appendToConsole(text, type = 'stdout') {
             if (!consoleEl) return;
+            const cleaned = String(text ?? '').replace(/\r?\n$/, '');
             const span = document.createElement('span');
             if (type === 'stderr') {
                 span.className = 'text-[#f48771]';
             } else if (type === 'system') {
-                span.className = 'text-neutral-400 italic';
+                span.className = 'text-sky-400';
+            } else if (type === 'success') {
+                span.className = 'text-emerald-400';
             } else {
                 span.className = 'text-neutral-200';
             }
-            span.textContent = text + '\n';
+            span.textContent = cleaned + '\n';
             consoleEl.appendChild(span);
             consoleEl.scrollTop = consoleEl.scrollHeight;
         }
 
         /**
-         * Svuota completamente il contenuto della console
+         * Svuota manualmente la cronologia della console e nasconde il grafico
          */
         function clearConsole() {
             if (consoleEl) consoleEl.innerHTML = '';
+            if (plotBox) plotBox.classList.add('hidden');
+            if (plotImage) plotImage.src = '';
+        }
+
+        /**
+         * Svuota l'editor di codice Python
+         */
+        function clearEditor() {
+            codeEditor.value = '';
+            statusEl.textContent = 'Editor vuoto';
+            statusEl.className = 'text-xs font-medium text-neutral-400';
+            codeEditor.focus();
+        }
+
+        /**
+         * Ripristina lo script di esempio iniziale
+         */
+        function resetDefaultExample() {
+            codeEditor.value = DEFAULT_PYTHON_EXAMPLE;
+            statusEl.textContent = 'Esempio iniziale';
+            statusEl.className = 'text-xs font-medium text-emerald-400';
         }
 
         let pendingStdinResolver = null;
@@ -353,9 +533,6 @@
             });
         }
 
-        /**
-         * Conferma il valore digitato dall'utente nella console
-         */
         function submitStdinInput() {
             if (pendingStdinResolver) {
                 const stdinInput = document.getElementById('consoleStdinInput');
@@ -371,16 +548,13 @@
         });
 
         /**
-         * Trasforma in modo intelligente le chiamate a input(...) in await __js_input__(...)
-         * e avvolge lo script in una funzione async def __user_main__() per supportare input() senza bloccare il browser.
+         * Trasforma le chiamate a input(...) in await __js_input__(...) per non bloccare il thread del browser
          */
         function transformCodeForAsyncInput(code) {
-            // Verifica se lo script contiene chiamate a input(
             if (!/\binput\s*\(/.test(code)) {
                 return code;
             }
 
-            // Sostituisce input( con await __js_input__( evitando stringhe e commenti
             let out = '';
             let i = 0;
             const n = code.length;
@@ -445,7 +619,6 @@
                     continue;
                 }
 
-                // Fuori da stringhe e commenti
                 if (ch === '#') {
                     inComment = true;
                     out += ch;
@@ -477,7 +650,6 @@
                     continue;
                 }
 
-                // Riconosce il token input(
                 if (code.slice(i, i + 5) === 'input') {
                     const prevChar = i > 0 ? code[i - 1] : '';
                     if (!/[a-zA-Z0-9_.]/.test(prevChar)) {
@@ -485,7 +657,6 @@
                         while (j < n && (code[j] === ' ' || code[j] === '\t')) j++;
                         if (code[j] === '(') {
                             out += '(await __js_input__(';
-                            // Trova la parentesi chiusa corrispondente per chiudere anche la parentesi esterna
                             let depth = 1;
                             let k = j + 1;
                             let s1 = false, s2 = false;
@@ -516,8 +687,6 @@
                 i++;
             }
 
-            // Indenta tutto lo script dentro una coroutine async def __user_main__()
-            // rendendo globali le variabili top-level
             const indentedBody = out
                 .split('\n')
                 .map(line => '    ' + line)
@@ -545,6 +714,7 @@
          */
         function toRawGitHubUrl(url) {
             return url
+                .trim()
                 .replace('https://github.com/', 'https://raw.githubusercontent.com/')
                 .replace('/blob/', '/');
         }
@@ -552,13 +722,15 @@
         /**
          * Scarica il file Python dall'URL inserito nella barra superiore
          */
-        async function loadFromUrl() {
-            const inputUrl = document.getElementById('urlInput').value.trim();
+        async function loadFromUrl(overrideUrl = null) {
+            const inputEl = document.getElementById('urlInput');
+            const inputUrl = (overrideUrl || inputEl.value).trim();
             if (!inputUrl) return;
 
             const rawUrl = toRawGitHubUrl(inputUrl);
             statusEl.textContent = 'Scaricamento...';
             statusEl.className = 'text-xs font-medium text-amber-400';
+            appendToConsole(`[Origine] Caricamento script da: ${rawUrl}`, 'system');
 
             try {
                 const response = await fetch(rawUrl);
@@ -567,8 +739,10 @@
                 }
                 const code = await response.text();
                 codeEditor.value = code;
-                statusEl.textContent = 'Script caricato';
+                inputEl.value = inputUrl;
+                statusEl.textContent = 'Caricato da URL';
                 statusEl.className = 'text-xs font-medium text-emerald-400';
+                appendToConsole('[Origine] Script caricato nell\'editor. Premi Esegui per lanciarlo.', 'success');
             } catch (err) {
                 statusEl.textContent = 'Errore caricamento';
                 statusEl.className = 'text-xs font-medium text-red-400';
@@ -577,11 +751,50 @@
         }
 
         /**
-         * Aggiorna lo stato visivo dei pulsanti Esegui
+         * Installa manualmente pacchetti Python tramite Pyodide loadPackage o micropip
+         */
+        async function installManualPackages() {
+            if (!pyodide) return;
+            const pkgInput = document.getElementById('pkgInput');
+            const pkgs = pkgInput.value
+                .split(',')
+                .map(p => p.trim())
+                .filter(Boolean);
+
+            if (!pkgs.length) {
+                appendToConsole('[Pacchetti] Inserisci almeno un nome di pacchetto (es. igraph, matplotlib).', 'system');
+                return;
+            }
+
+            setRunButtonState(false, 'Installazione...', true);
+            appendToConsole(`[Pacchetti] Installazione manuale: ${pkgs.join(', ')}...`, 'system');
+
+            for (const pkg of pkgs) {
+                try {
+                    await pyodide.loadPackage(pkg);
+                    appendToConsole(`[Pacchetti] "${pkg}" installato tramite Pyodide.`, 'success');
+                } catch (_) {
+                    try {
+                        const micropip = pyodide.pyimport('micropip');
+                        await micropip.install(pkg);
+                        appendToConsole(`[Pacchetti] "${pkg}" installato da PyPI tramite micropip.`, 'success');
+                    } catch (err) {
+                        appendToConsole(`[Errore pacchetto "${pkg}"] ${err.message || err}`, 'stderr');
+                    }
+                }
+            }
+
+            setRunButtonState(true, '▶ Esegui Codice', false);
+        }
+
+        /**
+         * Aggiorna lo stato visivo dei pulsanti Esegui e Installa
          */
         function setRunButtonState(isReady, label, isRunning = false) {
             runBtn.disabled = !isReady;
+            runSelBtn.disabled = !isReady;
             runFixBtn.disabled = !isReady;
+            installPkgBtn.disabled = !isReady;
             runBtnText.textContent = label;
             if (isRunning || !isReady) {
                 runSpinner.classList.remove('hidden');
@@ -591,9 +804,401 @@
         }
 
         /**
-         * Script Python di monkey-patching realtime per abilitare chiamate HTTPS/HTTP
-         * su Pyodide (risolve errori socket/SSL di urllib/requests e blocchi CORS)
+         * Verifica se un frammento Python ha parentesi/stringhe bilanciate e non termina con continuazione di riga
          */
+        function isCompletePythonStatement(snippet) {
+            let paren = 0, bracket = 0, brace = 0;
+            let inSingle = false, inDouble = false, inComment = false;
+
+            for (let i = 0; i < snippet.length; i++) {
+                const ch = snippet[i];
+                const prev = i > 0 ? snippet[i - 1] : '';
+
+                if (inComment) {
+                    if (ch === '\n') inComment = false;
+                    continue;
+                }
+                if (inSingle) {
+                    if (ch === "'" && prev !== '\\') inSingle = false;
+                    continue;
+                }
+                if (inDouble) {
+                    if (ch === '"' && prev !== '\\') inDouble = false;
+                    continue;
+                }
+
+                if (ch === '#') inComment = true;
+                else if (ch === "'") inSingle = true;
+                else if (ch === '"') inDouble = true;
+                else if (ch === '(') paren++;
+                else if (ch === ')') paren--;
+                else if (ch === '[') bracket++;
+                else if (ch === ']') bracket--;
+                else if (ch === '{') brace++;
+                else if (ch === '}') brace--;
+            }
+
+            if (inSingle || inDouble || paren > 0 || bracket > 0 || brace > 0) {
+                return false;
+            }
+
+            const lines = snippet.split('\n');
+            let lastCodeLine = '';
+            for (let i = lines.length - 1; i >= 0; i--) {
+                const stripped = lines[i].replace(/#.*$/, '').trimEnd();
+                if (stripped.trim().length > 0) {
+                    lastCodeLine = stripped;
+                    break;
+                }
+            }
+
+            if (!lastCodeLine) return true;
+            if (lastCodeLine.endsWith('\\')) return false;
+            return true;
+        }
+
+        /**
+         * Estrae il codice da eseguire per "Esegui riga / selezione":
+         * - Se c'è una selezione manuale col mouse, restituisce ESATTAMENTE quei caratteri (de-indentati se necessario).
+         * - Se non c'è selezione, esegue la singola istruzione corrente (o espressione multilinea aperta da parentesi) e avanza il cursore.
+         */
+        function getPythonSelectionOrLine() {
+            const text = codeEditor.value;
+            const start = codeEditor.selectionStart;
+            const end = codeEditor.selectionEnd;
+
+            if (start !== end) {
+                const selected = text.slice(start, end);
+                codeEditor.focus();
+                codeEditor.setSelectionRange(start, end);
+                // Rimuove eventuale indentazione comune se l'utente ha selezionato un blocco interno
+                const lines = selected.split('\n');
+                const nonEmpty = lines.filter(l => l.trim().length > 0);
+                if (nonEmpty.length > 0) {
+                    const minIndent = Math.min(...nonEmpty.map(l => l.match(/^\s*/)[0].length));
+                    if (minIndent > 0) {
+                        return lines.map(l => l.slice(minIndent)).join('\n');
+                    }
+                }
+                return selected;
+            }
+
+            const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+            let lineEnd = text.indexOf('\n', start);
+            if (lineEnd === -1) lineEnd = text.length;
+
+            let candidate = text.slice(lineStart, lineEnd);
+            const strippedStart = candidate.replace(/#.*$/, '').trim();
+
+            // Se la riga non apre un blocco composto (:), completa eventuali parentesi multilinea
+            if (strippedStart.length > 0 && !strippedStart.endsWith(':')) {
+                while (lineEnd < text.length && !isCompletePythonStatement(candidate)) {
+                    let nextBreak = text.indexOf('\n', lineEnd + 1);
+                    if (nextBreak === -1) nextBreak = text.length;
+                    lineEnd = nextBreak;
+                    candidate = text.slice(lineStart, lineEnd);
+                }
+            }
+
+            const nextCursor = lineEnd < text.length ? lineEnd + 1 : lineEnd;
+            codeEditor.focus();
+            codeEditor.setSelectionRange(nextCursor, nextCursor);
+            return candidate.trimStart();
+        }
+
+        /**
+         * Esegue solo la selezione o la riga corrente
+         */
+        async function runSelectedOrLine(useHttpsFix = false) {
+            const snippet = getPythonSelectionOrLine();
+            await executePythonSnippet(snippet, useHttpsFix, true);
+        }
+
+        /**
+         * Esegue tutto il codice nell'editor
+         */
+        async function runCode(useHttpsFix = false) {
+            await executePythonSnippet(codeEditor.value, useHttpsFix, false);
+        }
+
+        /**
+         * Motore comune di esecuzione Python con cattura matplotlib e cronologia persistente
+         */
+        async function executePythonSnippet(code, useHttpsFix = false, isPartial = false) {
+            if (!pyodide) return;
+            if (!code || !code.trim()) {
+                appendToConsole('Nessun codice valido da eseguire.', 'system');
+                return;
+            }
+
+            setRunButtonState(false, 'Esecuzione...', true);
+            if (consoleEl.textContent.trim().length > 0) {
+                appendToConsole('────────────────────────────────────────', 'system');
+            }
+            if (isPartial) {
+                appendToConsole('>>> ' + code.trim().split('\n').join('\n... '), 'system');
+            } else {
+                appendToConsole(
+                    useHttpsFix
+                        ? '--- Avvio esecuzione script (Modalità Fix HTTPS/CORS attiva) ---'
+                        : '--- Avvio esecuzione script ---',
+                    'system'
+                );
+            }
+
+            try {
+                // Rileva ed installa automaticamente i pacchetti importati supportati da Pyodide
+                await pyodide.loadPackagesFromImports(code, {
+                    messageCallback: (msg) => appendToConsole(`[Pacchetti] ${msg}`, 'system'),
+                    errorCallback: (err) => appendToConsole(`[Avviso Pacchetti] ${err}`, 'stderr')
+                });
+
+                // Configura matplotlib in modalità Agg evitando crash del wasm_backend sul DOM
+                await pyodide.runPythonAsync(`
+import os, sys
+os.environ['MPLBACKEND'] = 'Agg'
+if 'matplotlib' in sys.modules:
+    import matplotlib
+    if 'matplotlib.pyplot' in sys.modules:
+        import matplotlib.pyplot as plt
+        try:
+            plt.switch_backend('Agg')
+        except Exception:
+            matplotlib.rcParams['backend'] = 'Agg'
+    else:
+        matplotlib.use('Agg', force=True)
+`);
+
+                if (useHttpsFix) {
+                    if (/\brequests\b/.test(code)) {
+                        try { await pyodide.loadPackage('requests'); } catch (_) {}
+                    }
+                    if (/\bpandas\b/.test(code)) {
+                        try { await pyodide.loadPackage('pandas'); } catch (_) {}
+                    }
+                    await pyodide.runPythonAsync(PYTHON_HTTPS_PATCH);
+                } else {
+                    await pyodide.runPythonAsync(PYTHON_RESTORE_NET);
+                }
+
+                const preparedCode = transformCodeForAsyncInput(code);
+                if (preparedCode !== code) {
+                    appendToConsole('[Input Interattivo] Rilevato input(): usa la barra in basso nella console per rispondere.', 'system');
+                }
+
+                await pyodide.runPythonAsync(preparedCode);
+
+                // Controlla se matplotlib ha generato figure aperte e renderizzale nel riquadro dedicato
+                const imgBase64 = await pyodide.runPythonAsync(`
+_b64_plot = ""
+if 'matplotlib.pyplot' in sys.modules:
+    import matplotlib.pyplot as plt
+    if plt.get_fignums():
+        import io, base64
+        _buf = io.BytesIO()
+        plt.savefig(_buf, format='png', bbox_inches='tight', dpi=130)
+        _buf.seek(0)
+        _b64_plot = base64.b64encode(_buf.read()).decode('ascii')
+        try:
+            plt.close('all')
+        except Exception:
+            pass
+_b64_plot
+`);
+                if (imgBase64 && imgBase64.length > 0) {
+                    plotImage.src = 'data:image/png;base64,' + imgBase64;
+                    plotBox.classList.remove('hidden');
+                }
+
+                if (!isPartial) {
+                    appendToConsole('--- Esecuzione completata con successo ---', 'success');
+                }
+            } catch (err) {
+                appendToConsole(err.toString(), 'stderr');
+                if (!isPartial) {
+                    appendToConsole('--- Esecuzione terminata con errori ---', 'stderr');
+                }
+            } finally {
+                const inputBar = document.getElementById('consoleInputBar');
+                if (inputBar) inputBar.classList.add('hidden');
+                pendingStdinResolver = null;
+                setRunButtonState(true, '▶ Esegui Codice', false);
+            }
+        }
+
+        // --- Esploratore Repository GitHub & File Locale ---
+
+        function openGithubModal() {
+            const modal = document.getElementById('githubModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            loadGithubDirectory(currentGhPath);
+        }
+
+        function closeGithubModal() {
+            const modal = document.getElementById('githubModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('githubModal').addEventListener('click', function(e) {
+            if (e.target === this) closeGithubModal();
+        });
+
+        function renderGhBreadcrumbs(repo, path) {
+            const container = document.getElementById('ghBreadcrumbs');
+            container.innerHTML = '';
+
+            const rootBtn = document.createElement('button');
+            rootBtn.type = 'button';
+            rootBtn.className = 'text-blue-400 hover:underline cursor-pointer';
+            rootBtn.textContent = repo;
+            rootBtn.onclick = () => loadGithubDirectory('');
+            container.appendChild(rootBtn);
+
+            if (!path) return;
+            const parts = path.split('/').filter(Boolean);
+            let acc = '';
+            parts.forEach((part) => {
+                const sep = document.createElement('span');
+                sep.textContent = '/';
+                container.appendChild(sep);
+
+                acc = acc ? `${acc}/${part}` : part;
+                const targetPath = acc;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'text-blue-400 hover:underline cursor-pointer';
+                btn.textContent = part;
+                btn.onclick = () => loadGithubDirectory(targetPath);
+                container.appendChild(btn);
+            });
+        }
+
+        async function loadGithubDirectory(path = currentGhPath) {
+            const repoInput = document.getElementById('ghRepoInput');
+            const branchInput = document.getElementById('ghBranchInput');
+            const fileList = document.getElementById('ghFileList');
+            const modalStatus = document.getElementById('ghModalStatus');
+
+            const repo = repoInput.value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
+            const branch = branchInput.value.trim() || 'main';
+
+            if (!repo.includes('/')) {
+                modalStatus.textContent = 'Inserisci un repository valido (es. utente/nome_repo)';
+                return;
+            }
+
+            currentGhPath = path;
+            renderGhBreadcrumbs(repo, path);
+            fileList.innerHTML = '<li class="px-3 py-2 text-xs text-neutral-400">Caricamento contenuto cartella...</li>';
+            modalStatus.textContent = 'Connessione alle API GitHub...';
+
+            try {
+                const encodedPath = path ? '/' + path.split('/').map(encodeURIComponent).join('/') : '';
+                const apiUrl = `https://api.github.com/repos/${repo}/contents${encodedPath}?ref=${encodeURIComponent(branch)}`;
+                const resp = await fetch(apiUrl, { headers: { Accept: 'application/vnd.github+json' } });
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status} — verifica repository, branch o percorso`);
+                }
+
+                const items = await resp.json();
+                if (!Array.isArray(items)) {
+                    throw new Error('Il percorso selezionato non è una cartella.');
+                }
+
+                items.sort((a, b) => {
+                    if (a.type !== b.type) return a.type === 'dir' ? -1 : 1;
+                    return a.name.localeCompare(b.name);
+                });
+
+                fileList.innerHTML = '';
+
+                if (path) {
+                    const parentPath = path.split('/').slice(0, -1).join('/');
+                    const upLi = document.createElement('li');
+                    upLi.className = 'flex items-center justify-between px-3 py-2 rounded-lg bg-vscode-bg hover:bg-neutral-800 border border-transparent hover:border-vscode-accent cursor-pointer text-xs';
+                    upLi.innerHTML = '<span>⬆️ <strong>..</strong> (cartella superiore)</span><span class="text-neutral-500">Cartella</span>';
+                    upLi.onclick = () => loadGithubDirectory(parentPath);
+                    fileList.appendChild(upLi);
+                }
+
+                if (items.length === 0) {
+                    const emptyLi = document.createElement('li');
+                    emptyLi.className = 'px-3 py-2 text-xs text-neutral-400';
+                    emptyLi.textContent = 'Cartella vuota.';
+                    fileList.appendChild(emptyLi);
+                }
+
+                for (const item of items) {
+                    const li = document.createElement('li');
+                    li.className = 'flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-vscode-bg hover:bg-neutral-800 border border-transparent hover:border-vscode-accent cursor-pointer text-xs';
+                    const isDir = item.type === 'dir';
+                    const isPy = /\.(py|pyw)$/i.test(item.name);
+                    const icon = isDir ? '📁' : isPy ? '🐍' : '📄';
+                    const sizeLabel = isDir ? 'Cartella' : `${Math.max(1, Math.round((item.size || 0) / 1024))} KB`;
+
+                    li.innerHTML = `
+                        <span class="flex items-center gap-2 min-w-0">
+                            <span>${icon}</span>
+                            <span class="truncate text-neutral-200">${item.name}</span>
+                        </span>
+                        <span class="text-neutral-500 shrink-0">${sizeLabel}</span>
+                    `;
+
+                    li.onclick = async () => {
+                        if (isDir) {
+                            await loadGithubDirectory(item.path);
+                        } else {
+                            const blobUrl = `https://github.com/${repo}/blob/${branch}/${item.path}`;
+                            closeGithubModal();
+                            await loadFromUrl(blobUrl);
+                        }
+                    };
+
+                    fileList.appendChild(li);
+                }
+
+                modalStatus.textContent = `${items.length} elementi trovati in /${path || ''}`;
+            } catch (err) {
+                fileList.innerHTML = '';
+                modalStatus.textContent = `Errore: ${err.message || err}`;
+            }
+        }
+
+        function triggerLocalFilePicker() {
+            const input = document.getElementById('localFileInput');
+            input.value = '';
+            input.click();
+        }
+
+        document.getElementById('localFileInput').addEventListener('change', function(e) {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                codeEditor.value = String(ev.target.result || '');
+                statusEl.textContent = `File locale: ${file.name}`;
+                statusEl.className = 'text-xs font-medium text-emerald-400';
+                closeGithubModal();
+                appendToConsole(`[Origine] File locale "${file.name}" caricato nell'editor. Premi Esegui per lanciarlo.`, 'success');
+            };
+            reader.onerror = () => {
+                document.getElementById('ghModalStatus').textContent = `Errore durante la lettura del file "${file.name}".`;
+            };
+            reader.readAsText(file, 'UTF-8');
+        });
+
+        function openGithubFolderOnWeb() {
+            const repo = document.getElementById('ghRepoInput').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '');
+            const branch = document.getElementById('ghBranchInput').value.trim() || 'main';
+            const subPath = currentGhPath ? `/tree/${branch}/${currentGhPath}` : `/tree/${branch}`;
+            window.open(`https://github.com/${repo}${subPath}`, '_blank', 'noopener,noreferrer');
+        }
+
+        // --- Patch HTTPS/CORS per Pyodide ---
+
         const PYTHON_HTTPS_PATCH = `
 import io
 import sys
@@ -636,7 +1241,6 @@ class _PyodideHTTPResponse(io.BytesIO):
     def info(self):
         return self.headers
 
-# Salva una sola volta l'originale per evitare ricorsioni infinite al secondo avvio
 if not hasattr(urllib.request, '_true_orig_urlopen'):
     urllib.request._true_orig_urlopen = urllib.request.urlopen
 
@@ -649,7 +1253,6 @@ def _patched_urlopen(url, *args, **kwargs):
 
 urllib.request.urlopen = _patched_urlopen
 
-# Patch dinamico per requests e pandas se presenti
 if 'requests' in sys.modules:
     import requests
     class _FakeRequestsResponse:
@@ -694,9 +1297,6 @@ if 'pandas' in sys.modules:
     pd.read_json = _patched_read_json
 `;
 
-        /**
-         * Ripristina le funzioni originali di urllib/pandas qualora si esegua in modalità normale dopo Fix HTTPS
-         */
         const PYTHON_RESTORE_NET = `
 import sys
 import urllib.request
@@ -714,7 +1314,6 @@ if 'pandas' in sys.modules:
          * Inizializza l'ambiente Pyodide all'avvio della pagina
          */
         async function init() {
-            // Controlla eventuali parametri URL (es. modalità embed stile Trinket, script personalizzato, autorun)
             const urlParams = new URLSearchParams(window.location.search);
             const customScript = urlParams.get('script');
             const isEmbed = urlParams.get('embed') === '1';
@@ -723,25 +1322,16 @@ if 'pandas' in sys.modules:
             const fixHttpsParam = urlParams.get('fixhttps') === '1';
             const hideBar = urlParams.get('hidebar') === '1';
 
-            if (customScript) {
-                document.getElementById('urlInput').value = customScript;
-            }
-
-            // Se aperto dentro un iframe (?embed=1), nasconde la sezione generatore iframe
             if (isEmbed) {
                 const embedSection = document.getElementById('embedSection');
                 if (embedSection) embedSection.classList.add('hidden');
             }
 
-            // Nasconde la barra URL superiore se richiesto (?hidebar=1)
             if (hideBar) {
-                const urlInputEl = document.getElementById('urlInput');
-                if (urlInputEl && urlInputEl.parentElement) {
-                    urlInputEl.parentElement.classList.add('hidden');
-                }
+                const sourceBar = document.getElementById('sourceBar');
+                if (sourceBar) sourceBar.classList.add('hidden');
             }
 
-            // Gestisce le modalità di vista stile Trinket (?view=output | ?view=code)
             const mainWorkspace = document.getElementById('mainWorkspace');
             const editorPanel = document.getElementById('editorPanel');
             const consolePanel = document.getElementById('consolePanel');
@@ -756,8 +1346,12 @@ if 'pandas' in sys.modules:
                 mainWorkspace.classList.add('grid-cols-1');
             }
 
-            // Avvia subito il caricamento dello script predefinito (o personalizzato da URL) in parallelo
-            const loadPromise = loadFromUrl();
+            // Carica script esterno solo se passato esplicitamente nell'URL (?script=...)
+            let loadPromise = Promise.resolve();
+            if (customScript) {
+                document.getElementById('urlInput').value = customScript;
+                loadPromise = loadFromUrl(customScript);
+            }
 
             try {
                 pyodide = await loadPyodide({
@@ -765,25 +1359,24 @@ if 'pandas' in sys.modules:
                     stderr: (text) => appendToConsole(text, 'stderr')
                 });
 
-                // Precarica micropip per la gestione di eventuali pacchetti pure-Python
                 await pyodide.loadPackage('micropip');
 
-                // Registra la funzione bridge JavaScript per gestire input() asincrono nella console
                 pyodide.globals.set('__js_input__', async (prompt = '') => {
                     return await requestUserInput(String(prompt ?? ''));
                 });
 
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0';
                 pyodideStatusEl.textContent = 'Runtime: Pyodide v0.26.4 Pronto';
                 pyodideStatusEl.className = 'text-xs text-emerald-400 font-mono';
                 setRunButtonState(true, '▶ Esegui Codice', false);
-                appendToConsole('Ambiente Python (WebAssembly) inizializzato e pronto.', 'system');
+                appendToConsole('Ambiente Python (WebAssembly) inizializzato e pronto.', 'success');
 
-                // Se impostato autorun=1 nell'iframe, avvia lo script non appena caricato
                 if (autoRun) {
                     await loadPromise;
                     runCode(fixHttpsParam);
                 }
             } catch (err) {
+                statusDot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 shrink-0';
                 pyodideStatusEl.textContent = 'Runtime: Errore';
                 pyodideStatusEl.className = 'text-xs text-red-400 font-mono';
                 setRunButtonState(false, 'Errore Pyodide', false);
@@ -792,68 +1385,7 @@ if 'pandas' in sys.modules:
             }
         }
 
-        /**
-         * Analizza le dipendenze ed esegue il codice presente nell'editor
-         * @param {boolean} useHttpsFix - Se true, inietta il patch realtime per chiamate HTTPS/CORS
-         */
-        async function runCode(useHttpsFix = false) {
-            if (!pyodide) return;
-            const code = codeEditor.value;
-            if (!code.trim()) {
-                appendToConsole('Nessun codice da eseguire nell\'editor.', 'system');
-                return;
-            }
-
-            setRunButtonState(false, 'Esecuzione in corso...', true);
-            appendToConsole(
-                useHttpsFix 
-                    ? '--- Avvio esecuzione script (Modalità Fix HTTPS/CORS attiva) ---' 
-                    : '--- Avvio esecuzione script ---', 
-                'system'
-            );
-
-            try {
-                // Rileva ed installa automaticamente i pacchetti importati supportati da Pyodide
-                await pyodide.loadPackagesFromImports(code, {
-                    messageCallback: (msg) => appendToConsole(`[Pacchetti] ${msg}`, 'system'),
-                    errorCallback: (err) => appendToConsole(`[Avviso Pacchetti] ${err}`, 'stderr')
-                });
-
-                // Se richiesta la modalità Fix HTTPS, carica le librerie di rete rilevate ed applica il monkey-patch
-                if (useHttpsFix) {
-                    if (/\brequests\b/.test(code)) {
-                        try { await pyodide.loadPackage('requests'); } catch (_) {}
-                    }
-                    if (/\bpandas\b/.test(code)) {
-                        try { await pyodide.loadPackage('pandas'); } catch (_) {}
-                    }
-                    await pyodide.runPythonAsync(PYTHON_HTTPS_PATCH);
-                } else {
-                    await pyodide.runPythonAsync(PYTHON_RESTORE_NET);
-                }
-
-                // Prepara il codice gestendo eventuali chiamate interattive a input()
-                const preparedCode = transformCodeForAsyncInput(code);
-                if (preparedCode !== code) {
-                    appendToConsole('[Input Interattivo] Rilevato input(): usa la barra in basso nella console per rispondere.', 'system');
-                }
-
-                // Esegue il codice Python in modo asincrono
-                await pyodide.runPythonAsync(preparedCode);
-                appendToConsole('--- Esecuzione completata con successo ---', 'system');
-            } catch (err) {
-                appendToConsole(err.toString(), 'stderr');
-                appendToConsole('--- Esecuzione terminata con errori ---', 'system');
-            } finally {
-                // Nasconde eventuale barra input rimasta aperta in caso di errore/interruzione
-                const inputBar = document.getElementById('consoleInputBar');
-                if (inputBar) inputBar.classList.add('hidden');
-                pendingStdinResolver = null;
-                setRunButtonState(true, '▶ Esegui Codice', false);
-            }
-        }
-
-        // Supporto tasto Tab nell'editor per indentazione a 4 spazi
+        // Scorciatoie da tastiera nell'editor (Tab, Ctrl+Invio, Ctrl+Shift+Invio)
         codeEditor.addEventListener('keydown', function(e) {
             if (e.key === 'Tab') {
                 e.preventDefault();
@@ -861,10 +1393,34 @@ if 'pandas' in sys.modules:
                 const end = this.selectionEnd;
                 this.value = this.value.substring(0, start) + '    ' + this.value.substring(end);
                 this.selectionStart = this.selectionEnd = start + 4;
+            } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'Enter') {
+                e.preventDefault();
+                if (!runSelBtn.disabled) runSelectedOrLine(false);
+            } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                if (!runBtn.disabled) runCode(false);
             }
         });
 
-        // Avvio automatico al caricamento del DOM
+        codeEditor.addEventListener('input', function() {
+            statusEl.textContent = 'Modificato nell\'editor';
+            statusEl.className = 'text-xs font-medium text-sky-400';
+        });
+
+        document.getElementById('pkgInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (!installPkgBtn.disabled) installManualPackages();
+            }
+        });
+
+        document.getElementById('urlInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                loadFromUrl();
+            }
+        });
+
         window.addEventListener('DOMContentLoaded', init);
     </script>
 </body>
