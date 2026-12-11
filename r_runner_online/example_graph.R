@@ -1,6 +1,6 @@
 # 1. Configurazione e installazione da repository webR
 
-webr::install("igraph", repos = https://repo.r-wasm.org)
+webr::install("igraph", repos = "https://repo.r-wasm.org")
 
 library(igraph)
 
