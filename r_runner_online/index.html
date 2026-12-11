@@ -337,7 +337,8 @@
       <button id="installBtn" type="button" disabled>Installa pacchetto</button>
       <button id="clearEditorBtn" type="button">Svuota editor</button>
       <button id="clearOutputBtn" type="button">Pulisci output</button>
-      <button id="runBtn" type="button" class="primary" disabled>▶ Esegui (Ctrl+Invio)</button>
+      <button id="runSelectionBtn" type="button" disabled title="Come in RStudio: esegue le righe selezionate o la riga/istruzione corrente e avanza (Ctrl+Shift+Invio)">▶ Esegui riga / selezione</button>
+      <button id="runBtn" type="button" class="primary" disabled>▶ Esegui tutto (Ctrl+Invio)</button>
     </div>
   </header>
 
@@ -467,6 +468,7 @@ if (requireNamespace("igraph", quietly = TRUE)) {
     const installBtn = document.getElementById("installBtn");
     const clearEditorBtn = document.getElementById("clearEditorBtn");
     const clearOutputBtn = document.getElementById("clearOutputBtn");
+    const runSelectionBtn = document.getElementById("runSelectionBtn");
     const runBtn = document.getElementById("runBtn");
     const embedRunBtn = document.getElementById("embedRunBtn");
     const scriptUrlInput = document.getElementById("scriptUrlInput");
@@ -500,6 +502,7 @@ if (requireNamespace("igraph", quietly = TRUE)) {
 
     function setControlsEnabled(enabled) {
       runBtn.disabled = !enabled;
+      runSelectionBtn.disabled = !enabled;
       embedRunBtn.disabled = !enabled;
       installBtn.disabled = !enabled;
     }
@@ -561,49 +564,54 @@ if (requireNamespace("igraph", quietly = TRUE)) {
 
     async function installPackagesManual() {
       if (!isReady || !webR) return;
-      const pkgs = pkgInput.value.split(",").map(s => s.trim()).filter(Boolean);
+      const pkgs = pkgInput.value
+        .split(",")
+        .map(p => p.trim())
+        .filter(Boolean);
+
       if (!pkgs.length) {
-        appendLog("[Pacchetti] Inserisci il nome di almeno un pacchetto (es. igraph).", "sys");
+        appendLog("[Pacchetti] Inserisci almeno un nome di pacchetto (es. igraph).", "sys");
         return;
       }
 
       setControlsEnabled(false);
       setStatus("loading", `Installazione ${pkgs.join(", ")}...`);
-      appendLog(`[Pacchetti] Installazione manuale da repository webR: ${pkgs.join(", ")}...`, "sys");
+      appendLog(`[Pacchetti] Installazione manuale da repository CRAN/webR: ${pkgs.join(", ")}`, "sys");
 
       try {
         await webR.installPackages(pkgs, { quiet: false });
-        pkgInput.value = "";
         appendLog(`[Pacchetti] Installazione completata: ${pkgs.join(", ")}`, "ok");
         setStatus("ready", "webR connesso e pronto");
       } catch (err) {
-        appendLog(`[Errore installazione] ${safeToString(err)}`, "err");
+        appendLog(`[Errore pacchetti] ${safeToString(err)}`, "err");
         setStatus("error", "Errore pacchetti");
       } finally {
         setControlsEnabled(true);
       }
     }
 
-    async function runCurrentEditorCode() {
+    async function runRCode(codeToRun, { clearBefore = true } = {}) {
       if (!isReady || !webR || !shelter) return;
 
-      const currentCode = editor.value;
-      if (!currentCode.trim()) {
-        clearOutput();
-        appendLog("[Avviso] L'editor è vuoto. Scrivi o incolla uno script R prima di eseguire.", "sys");
+      if (!codeToRun || !codeToRun.trim()) {
+        if (clearBefore) clearOutput();
+        appendLog("[Avviso] Nessun codice valido da eseguire.", "sys");
         return;
       }
 
       setControlsEnabled(false);
-      clearOutput();
+      if (clearBefore) {
+        clearOutput();
+      } else {
+        appendLog("> " + codeToRun.trim().split("\n").join("\n+ "), "sys");
+      }
       setStatus("loading", "Esecuzione script R...");
 
       try {
-        // Chiude eventuali dispositivi grafici rimasti aperti prima di aprirne uno pulito
         await webR.evalRVoid('while (dev.cur() > 1) dev.off()');
         await webR.evalRVoid("webr::canvas(width = 700, height = 440)");
 
-        const result = await shelter.captureR(currentCode, {
+        const result = await shelter.captureR(codeToRun, {
           withAutoprint: true,
           captureStreams: true,
           captureConditions: true,
@@ -643,6 +651,131 @@ if (requireNamespace("igraph", quietly = TRUE)) {
       }
     }
 
+    async function runCurrentEditorCode() {
+      await runRCode(editor.value, { clearBefore: true });
+    }
+
+    function isCompleteRStatement(snippet) {
+      let paren = 0;
+      let bracket = 0;
+      let brace = 0;
+      let inSingle = false;
+      let inDouble = false;
+      let inBacktick = false;
+      let inComment = false;
+
+      for (let i = 0; i < snippet.length; i++) {
+        const ch = snippet[i];
+        const prev = i > 0 ? snippet[i - 1] : "";
+
+        if (inComment) {
+          if (ch === "\n") inComment = false;
+          continue;
+        }
+        if (inSingle) {
+          if (ch === "'" && prev !== "\\") inSingle = false;
+          continue;
+        }
+        if (inDouble) {
+          if (ch === '"' && prev !== "\\") inDouble = false;
+          continue;
+        }
+        if (inBacktick) {
+          if (ch === "`" && prev !== "\\") inBacktick = false;
+          continue;
+        }
+
+        if (ch === "#") {
+          inComment = true;
+        } else if (ch === "'") {
+          inSingle = true;
+        } else if (ch === '"') {
+          inDouble = true;
+        } else if (ch === "`") {
+          inBacktick = true;
+        } else if (ch === "(") {
+          paren++;
+        } else if (ch === ")") {
+          paren--;
+        } else if (ch === "[") {
+          bracket++;
+        } else if (ch === "]") {
+          bracket--;
+        } else if (ch === "{") {
+          brace++;
+        } else if (ch === "}") {
+          brace--;
+        }
+      }
+
+      if (inSingle || inDouble || inBacktick || paren > 0 || bracket > 0 || brace > 0) {
+        return false;
+      }
+
+      const lines = snippet.split("\n");
+      let lastCodeLine = "";
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const stripped = lines[i].replace(/#.*$/, "").trim();
+        if (stripped.length > 0) {
+          lastCodeLine = stripped;
+          break;
+        }
+      }
+
+      if (!lastCodeLine) return true;
+      if (/(?:%>%|\|>|\+|-|\*|\/|\^|,|<-|=|~|\||&)\s*$/.test(lastCodeLine)) {
+        return false;
+      }
+
+      return true;
+    }
+
+    function getRStudioSelectionOrLine() {
+      const text = editor.value;
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+
+      // 1. Se l'utente ha selezionato del testo col mouse o tastiera:
+      //    esegue ESATTAMENTE e SOLO la selezione, senza espanderla mai.
+      if (start !== end) {
+        const selected = text.slice(start, end);
+        editor.focus();
+        editor.setSelectionRange(start, end);
+        return selected;
+      }
+
+      // 2. Nessuna selezione: prende la singola riga corrente
+      const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+      let lineEnd = text.indexOf("\n", start);
+      if (lineEnd === -1) lineEnd = text.length;
+
+      let candidate = text.slice(lineStart, lineEnd);
+
+      // Se la riga apre una graffa di controllo (if/else/for/while/function),
+      // NON espande l'intero blocco fino a fine script: invia la sola riga
+      // (es. se selezioni una condizione, mentre con la selezione manuale esegui quel che vuoi).
+      const opensControlBlock = /\{\s*(?:#.*)?$/.test(candidate);
+      if (!opensControlBlock && candidate.replace(/#.*$/, "").trim().length > 0) {
+        while (lineEnd < text.length && !isCompleteRStatement(candidate)) {
+          let nextBreak = text.indexOf("\n", lineEnd + 1);
+          if (nextBreak === -1) nextBreak = text.length;
+          lineEnd = nextBreak;
+          candidate = text.slice(lineStart, lineEnd);
+        }
+      }
+
+      const nextCursor = lineEnd < text.length ? lineEnd + 1 : lineEnd;
+      editor.focus();
+      editor.setSelectionRange(nextCursor, nextCursor);
+
+      return candidate;
+    }
+
+    async function runSelectedLines() {
+      const snippet = getRStudioSelectionOrLine();
+      await runRCode(snippet, { clearBefore: false });
+    }
+
     editor.addEventListener("input", () => {
       sourceStatus.textContent = "Codice modificato nell'editor";
     });
@@ -660,6 +793,9 @@ if (requireNamespace("igraph", quietly = TRUE)) {
         const end = editor.selectionEnd;
         editor.value = editor.value.slice(0, s) + "  " + editor.value.slice(end);
         editor.selectionStart = editor.selectionEnd = s + 2;
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === "Enter") {
+        e.preventDefault();
+        runSelectedLines();
       } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
         runCurrentEditorCode();
@@ -667,6 +803,7 @@ if (requireNamespace("igraph", quietly = TRUE)) {
     });
 
     runBtn.addEventListener("click", runCurrentEditorCode);
+    runSelectionBtn.addEventListener("click", runSelectedLines);
     embedRunBtn.addEventListener("click", runCurrentEditorCode);
     installBtn.addEventListener("click", installPackagesManual);
     pkgInput.addEventListener("keydown", (e) => {
