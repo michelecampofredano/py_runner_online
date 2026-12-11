@@ -1,14 +1,10 @@
 # 1. Configurazione e installazione da repository webR
 
-options(webr.show_menu = FALSE)
-
-if (!require("igraph", quietly = TRUE)) {
-
-  webr::install("igraph", repos = https://r-wasm.org)
-
-}
+webr::install("igraph", repos = https://repo.r-wasm.org)
 
 library(igraph)
+
+ 
 
  
 
@@ -707,5 +703,3 @@ plot(
   main = "Rete delle connessioni tra Paesi"
 
 )
-
- 
