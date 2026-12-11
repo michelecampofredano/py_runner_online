@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal Python Runner (Pyodide)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Pyodide WebAssembly Python Runtime -->
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Consolas', 'monospace'],
+                    },
+                    colors: {
+                        vscode: {
+                            bg: '#1e1e1e',
+                            panel: '#252526',
+                            header: '#2d2d30',
+                            border: '#3c3c3c',
+                            console: '#0c0c0c',
+                            accent: '#007acc',
+                            accentHover: '#005f9e'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-vscode-bg text-neutral-200 font-sans min-h-screen lg:h-screen flex flex-col p-3 sm:p-4 lg:overflow-hidden select-none">
+
+    <!-- Barra superiore di controllo -->
+    <header id="topHeader" class="bg-vscode-panel border border-vscode-border rounded-lg p-3 mb-3 flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 shadow-lg shrink-0">
+        <div class="flex items-center gap-2 flex-1 min-w-0">
+            <span class="bg-vscode-accent/20 text-blue-400 border border-blue-500/30 px-2.5 py-1.5 rounded-md text-xs font-semibold tracking-wide shrink-0 hidden sm:inline-block">
+                PYTHON 3.12
+            </span>
+            <input 
+                type="text" 
+                id="urlInput" 
+                value="https://github.com/michelecampofredano/bollettino_covid_giornaliero/blob/main/bollettino_covid.py" 
+                placeholder="Incolla URL GitHub (blob o raw)..."
+                class="w-full bg-vscode-bg border border-vscode-border focus:border-vscode-accent focus:outline-none rounded-md px-3 py-2 text-xs sm:text-sm font-mono text-neutral-200 placeholder-neutral-500 transition-colors"
+            >
+        </div>
+
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+            <button 
+                onclick="loadFromUrl()" 
+                class="flex-1 sm:flex-none bg-neutral-700 hover:bg-neutral-600 active:scale-[0.98] text-neutral-100 font-medium text-xs sm:text-sm px-3.5 py-2 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 border border-neutral-600"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Carica Script
+            </button>
+
+            <button 
+                id="runBtn" 
+                onclick="runCode(false)" 
+                disabled
+                class="flex-1 sm:flex-none bg-vscode-accent hover:bg-vscode-accentHover disabled:bg-neutral-700 disabled:text-neutral-400 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-xs sm:text-sm px-4 py-2 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm"
+            >
+                <span id="runSpinner" class="animate-spin inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full"></span>
+                <span id="runBtnText">Caricamento Python...</span>
+            </button>
+
+            <button 
+                id="runFixBtn" 
+                onclick="runCode(true)" 
+                disabled
+                title="Esegue intercettando le chiamate HTTPS/HTTP (urllib, requests, pandas) tramite browser e proxy CORS automatico"
+                class="flex-1 sm:flex-none bg-amber-600 hover:bg-amber-500 disabled:bg-neutral-700 disabled:text-neutral-400 disabled:cursor-not-allowed active:scale-[0.98] text-white font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1 shadow-sm"
+            >
+                <span>⚡ Fix HTTPS</span>
+            </button>
+
+            <button 
+                onclick="clearConsole()" 
+                class="flex-1 sm:flex-none bg-neutral-800 hover:bg-neutral-700 active:scale-[0.98] text-neutral-300 font-medium text-xs sm:text-sm px-3.5 py-2 rounded-md transition-all cursor-pointer flex items-center justify-center gap-1.5 border border-vscode-border"
+                title="Svuota la console"
+            >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                Pulisci Console
+            </button>
+        </div>
+    </header>
+
+    <!-- Area di lavoro principale: Editor + Console -->
+    <main id="mainWorkspace" class="grid grid-cols-1 lg:grid-cols-2 gap-3 flex-1 min-h-0">
+        
+        <!-- Pannello Sinistro: Editor Codice Python -->
+        <section id="editorPanel" class="bg-vscode-panel border border-vscode-border rounded-lg flex flex-col overflow-hidden shadow-lg min-h-[250px]">
+            <div class="bg-vscode-header border-b border-vscode-border px-3.5 py-2 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+                    <h2 class="text-xs sm:text-sm font-semibold text-neutral-200 tracking-wide">Codice Python</h2>
+                </div>
+                <div class="flex items-center gap-3">
+                    <span id="scriptStatus" class="text-xs font-medium text-emerald-400">In attesa...</span>
+                    <button 
+                        onclick="copyCode()" 
+                        id="copyBtn"
+                        class="text-xs text-neutral-400 hover:text-white bg-neutral-700/60 hover:bg-neutral-700 px-2 py-1 rounded transition-colors cursor-pointer"
+                    >
+                        Copia
+                    </button>
+                </div>
+            </div>
+            <textarea 
+                id="codeEditor" 
+                spellcheck="false" 
+                placeholder="Scrivi o carica qui il tuo codice Python..."
+                class="flex-1 w-full bg-vscode-bg text-[#9cdcfe] font-mono text-xs sm:text-sm leading-relaxed p-3.5 resize-none focus:outline-none select-text overflow-auto"
+            ></textarea>
+        </section>
+
+        <!-- Pannello Destro: Console di Output -->
+        <section id="consolePanel" class="bg-vscode-panel border border-vscode-border rounded-lg flex flex-col overflow-hidden shadow-lg min-h-[250px]">
+            <div class="bg-vscode-header border-b border-vscode-border px-3.5 py-2 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                    <h2 class="text-xs sm:text-sm font-semibold text-neutral-200 tracking-wide">Console Output</h2>
+                </div>
+                <span id="pyodideStatus" class="text-xs text-neutral-400 font-mono">Runtime: Inizializzazione...</span>
+            </div>
+            <pre 
+                id="console" 
+                class="flex-1 w-full bg-vscode-console text-neutral-300 font-mono text-xs sm:text-sm leading-relaxed p-3.5 overflow-auto whitespace-pre-wrap break-words select-text m-0"
+            ></pre>
+            <!-- Barra di input interattivo per la funzione input() di Python -->
+            <div id="consoleInputBar" class="hidden bg-[#181818] border-t border-amber-500/50 px-3 py-2 flex items-center gap-2 shrink-0">
+                <span id="consolePromptLabel" class="text-xs font-mono text-amber-400 shrink-0 max-w-[45%] truncate">&gt;</span>
+                <input 
+                    type="text" 
+                    id="consoleStdinInput" 
+                    placeholder="Digita la risposta e premi Invio..."
+                    class="flex-1 bg-vscode-bg border border-vscode-border focus:border-amber-400 focus:outline-none rounded px-2.5 py-1 text-xs sm:text-sm font-mono text-white select-text"
+                >
+                <button 
+                    type="button" 
+                    onclick="submitStdinInput()"
+                    class="bg-amber-600 hover:bg-amber-500 text-white font-semibold text-xs px-3 py-1 rounded transition-colors cursor-pointer shrink-0"
+                >
+                    Invia ↵
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Sezione Generatore Iframe Embeddabile (Stile Trinket) -->
+    <section id="embedSection" class="bg-vscode-panel border border-vscode-border rounded-lg p-3 mt-3 shadow-lg shrink-0">
+        <div class="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2 shrink-0">
+                <svg class="w-4 h-4 text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                <span class="text-xs sm:text-sm font-semibold text-neutral-200">Incorpora (Embed stile Trinket)</span>
+            </div>
+            
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Controlli dimensioni stile Trinket -->
+                <div class="flex items-center gap-1.5 text-xs text-neutral-300 bg-vscode-bg px-2.5 py-1 rounded border border-vscode-border">
+                    <label for="embedWidth" class="text-neutral-400">Larghezza:</label>
+                    <input type="text" id="embedWidth" value="100%" class="w-14 bg-vscode-panel border border-vscode-border rounded px-1.5 py-0.5 text-center font-mono text-neutral-200 focus:border-vscode-accent focus:outline-none">
+                </div>
+                <div class="flex items-center gap-1.5 text-xs text-neutral-300 bg-vscode-bg px-2.5 py-1 rounded border border-vscode-border">
+                    <label for="embedHeight" class="text-neutral-400">Altezza:</label>
+                    <input type="text" id="embedHeight" value="356" class="w-14 bg-vscode-panel border border-vscode-border rounded px-1.5 py-0.5 text-center font-mono text-neutral-200 focus:border-vscode-accent focus:outline-none">
+                </div>
+
+                <!-- Selettore modalità vista stile Trinket -->
+                <select id="embedViewMode" class="text-xs text-neutral-200 bg-vscode-bg px-2.5 py-1.5 rounded border border-vscode-border focus:border-vscode-accent focus:outline-none cursor-pointer">
+                    <option value="both">Codice + Console</option>
+                    <option value="output">Solo Console (Output)</option>
+                    <option value="code">Solo Codice</option>
+                </select>
+
+                <!-- Opzioni di esecuzione -->
+                <label class="flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer bg-vscode-bg px-2.5 py-1.5 rounded border border-vscode-border">
+                    <input type="checkbox" id="embedAutoRun" class="rounded accent-blue-500 cursor-pointer">
+                    <span>Avvio automatico</span>
+                </label>
+                <label class="flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer bg-vscode-bg px-2.5 py-1.5 rounded border border-vscode-border">
+                    <input type="checkbox" id="embedFixHttps" checked class="rounded accent-amber-500 cursor-pointer">
+                    <span>Fix HTTPS</span>
+                </label>
+                <label class="flex items-center gap-1.5 text-xs text-neutral-300 cursor-pointer bg-vscode-bg px-2.5 py-1.5 rounded border border-vscode-border" title="Nasconde la barra URL superiore nell'iframe">
+                    <input type="checkbox" id="embedHideBar" class="rounded accent-emerald-500 cursor-pointer">
+                    <span>Vista compatta</span>
+                </label>
+
+                <button 
+                    onclick="generateIframeCode()" 
+                    class="bg-vscode-accent hover:bg-vscode-accentHover active:scale-[0.98] text-white font-semibold text-xs px-3.5 py-1.5 rounded-md transition-all cursor-pointer flex items-center gap-1.5 shadow-sm"
+                >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    Genera Iframe
+                </button>
+            </div>
+        </div>
+
+        <!-- Box risultato codice iframe (visibile dopo il click su Genera) -->
+        <div id="iframeOutputBox" class="hidden mt-2.5 pt-2.5 border-t border-vscode-border flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <input 
+                type="text" 
+                id="iframeCodeOutput" 
+                readonly 
+                class="flex-1 bg-vscode-console border border-vscode-border rounded px-3 py-1.5 text-xs font-mono text-emerald-400 select-all focus:outline-none"
+            >
+            <button 
+                onclick="copyIframeCode()" 
+                id="copyIframeBtn"
+                class="bg-neutral-700 hover:bg-neutral-600 text-white font-medium text-xs px-3 py-1.5 rounded transition-colors cursor-pointer shrink-0"
+            >
+                Copia HTML
+            </button>
+        </div>
+    </section>
+
+    <!-- Footer con crediti e link al repository GitHub -->
+    <footer id="pageFooter" class="mt-2.5 pt-1 text-center text-xs text-neutral-400 shrink-0 select-text">
+        sito ideato e di proprietà di <strong class="text-neutral-200 font-semibold">Michele C.</strong> 
+        (visita il progetto su github: 
+        <a 
+            href="https://github.com/michelecampofredano/py_runner_online" 
+            target="_blank" 
+            rel="noopener noreferrer" 
+            class="text-blue-400 hover:text-blue-300 underline underline-offset-2 transition-colors"
+        >https://github.com/michelecampofredano/py_runner_online</a>)
+    </footer>
+
+    <script>
+        let pyodide = null;
+        const consoleEl = document.getElementById('console');
+        const codeEditor = document.getElementById('codeEditor');
+        const runBtn = document.getElementById('runBtn');
+        const runFixBtn = document.getElementById('runFixBtn');
+        const runBtnText = document.getElementById('runBtnText');
+        const runSpinner = document.getElementById('runSpinner');
+        const statusEl = document.getElementById('scriptStatus');
+        const pyodideStatusEl = document.getElementById('pyodideStatus');
+
+        /**
+         * Genera il tag <iframe> embeddabile in stile Trinket con l'URL dello script corrente e le opzioni scelte
+         */
+        function generateIframeCode() {
+            const scriptUrl = document.getElementById('urlInput').value.trim();
+            const widthVal = document.getElementById('embedWidth').value.trim() || '100%';
+            const heightVal = document.getElementById('embedHeight').value.trim() || '356';
+            const viewMode = document.getElementById('embedViewMode').value;
+            const autoRun = document.getElementById('embedAutoRun').checked;
+            const fixHttps = document.getElementById('embedFixHttps').checked;
+            const hideBar = document.getElementById('embedHideBar').checked;
+
+            // Determina l'URL base della pagina pubblicata (con fallback alla GitHub Page del progetto se aperto in locale/preview)
+            let baseUrl = window.location.href.split('?')[0].split('#')[0];
+            if (baseUrl.startsWith('about:') || baseUrl.startsWith('blob:') || baseUrl.startsWith('file:')) {
+                baseUrl = 'https://michelecampofredano.github.io/py_runner_online/';
+            }
+
+            const params = new URLSearchParams();
+            params.set('embed', '1');
+            if (scriptUrl) params.set('script', scriptUrl);
+            if (viewMode !== 'both') params.set('view', viewMode);
+            if (autoRun) params.set('autorun', '1');
+            if (fixHttps) params.set('fixhttps', '1');
+            if (hideBar) params.set('hidebar', '1');
+
+            const fullEmbedUrl = `${baseUrl}?${params.toString()}`;
+            const iframeHtml = `<iframe src="${fullEmbedUrl}" width="${widthVal}" height="${heightVal}" frameborder="0" marginwidth="0" marginheight="0" allowfullscreen></iframe>`;
+
+            const outputBox = document.getElementById('iframeOutputBox');
+            const outputInput = document.getElementById('iframeCodeOutput');
+            outputInput.value = iframeHtml;
+            outputBox.classList.remove('hidden');
+        }
+
+        /**
+         * Copia il codice HTML dell'iframe generato negli appunti
+         */
+        function copyIframeCode() {
+            const outputInput = document.getElementById('iframeCodeOutput');
+            outputInput.select();
+            document.execCommand('copy');
+            const btn = document.getElementById('copyIframeBtn');
+            const orig = btn.textContent;
+            btn.textContent = 'Copiato!';
+            setTimeout(() => { btn.textContent = orig; }, 1500);
+        }
+
+        /**
+         * Aggiunge una riga formattata alla console HTML
+         * @param {string} text - Testo da stampare
+         * @param {'stdout' | 'stderr' | 'system'} type - Tipologia del messaggio
+         */
+        function appendToConsole(text, type = 'stdout') {
+            if (!consoleEl) return;
+            const span = document.createElement('span');
+            if (type === 'stderr') {
+                span.className = 'text-[#f48771]';
+            } else if (type === 'system') {
+                span.className = 'text-neutral-400 italic';
+            } else {
+                span.className = 'text-neutral-200';
+            }
+            span.textContent = text + '\n';
+            consoleEl.appendChild(span);
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        /**
+         * Svuota completamente il contenuto della console
+         */
+        function clearConsole() {
+            if (consoleEl) consoleEl.innerHTML = '';
+        }
+
+        let pendingStdinResolver = null;
+
+        /**
+         * Mostra la barra di input interattivo nella console e attende la risposta dell'utente
+         */
+        function requestUserInput(promptText = '') {
+            return new Promise((resolve) => {
+                const inputBar = document.getElementById('consoleInputBar');
+                const promptLabel = document.getElementById('consolePromptLabel');
+                const stdinInput = document.getElementById('consoleStdinInput');
+
+                if (promptText) {
+                    appendToConsole(promptText, 'stdout');
+                }
+
+                promptLabel.textContent = promptText ? promptText.trim() : 'input():';
+                stdinInput.value = '';
+                inputBar.classList.remove('hidden');
+                stdinInput.focus();
+
+                pendingStdinResolver = (val) => {
+                    inputBar.classList.add('hidden');
+                    appendToConsole(`> ${val}`, 'system');
+                    pendingStdinResolver = null;
+                    resolve(val);
+                };
+            });
+        }
+
+        /**
+         * Conferma il valore digitato dall'utente nella console
+         */
+        function submitStdinInput() {
+            if (pendingStdinResolver) {
+                const stdinInput = document.getElementById('consoleStdinInput');
+                pendingStdinResolver(stdinInput.value);
+            }
+        }
+
+        document.getElementById('consoleStdinInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                submitStdinInput();
+            }
+        });
+
+        /**
+         * Trasforma in modo intelligente le chiamate a input(...) in await __js_input__(...)
+         * e avvolge lo script in una funzione async def __user_main__() per supportare input() senza bloccare il browser.
+         */
+        function transformCodeForAsyncInput(code) {
+            // Verifica se lo script contiene chiamate a input(
+            if (!/\binput\s*\(/.test(code)) {
+                return code;
+            }
+
+            // Sostituisce input( con await __js_input__( evitando stringhe e commenti
+            let out = '';
+            let i = 0;
+            const n = code.length;
+            let inSingle = false;
+            let inDouble = false;
+            let inTripleSingle = false;
+            let inTripleDouble = false;
+            let inComment = false;
+
+            while (i < n) {
+                const ch = code[i];
+                const next3 = code.slice(i, i + 3);
+
+                if (inComment) {
+                    out += ch;
+                    if (ch === '\n') inComment = false;
+                    i++;
+                    continue;
+                }
+                if (inTripleSingle) {
+                    if (next3 === "'''") {
+                        out += "'''";
+                        inTripleSingle = false;
+                        i += 3;
+                    } else {
+                        out += ch;
+                        i++;
+                    }
+                    continue;
+                }
+                if (inTripleDouble) {
+                    if (next3 === '"""') {
+                        out += '"""';
+                        inTripleDouble = false;
+                        i += 3;
+                    } else {
+                        out += ch;
+                        i++;
+                    }
+                    continue;
+                }
+                if (inSingle) {
+                    out += ch;
+                    if (ch === '\\' && i + 1 < n) {
+                        out += code[i + 1];
+                        i += 2;
+                        continue;
+                    }
+                    if (ch === "'") inSingle = false;
+                    i++;
+                    continue;
+                }
+                if (inDouble) {
+                    out += ch;
+                    if (ch === '\\' && i + 1 < n) {
+                        out += code[i + 1];
+                        i += 2;
+                        continue;
+                    }
+                    if (ch === '"') inDouble = false;
+                    i++;
+                    continue;
+                }
+
+                // Fuori da stringhe e commenti
+                if (ch === '#') {
+                    inComment = true;
+                    out += ch;
+                    i++;
+                    continue;
+                }
+                if (next3 === "'''") {
+                    inTripleSingle = true;
+                    out += "'''";
+                    i += 3;
+                    continue;
+                }
+                if (next3 === '"""') {
+                    inTripleDouble = true;
+                    out += '"""';
+                    i += 3;
+                    continue;
+                }
+                if (ch === "'") {
+                    inSingle = true;
+                    out += ch;
+                    i++;
+                    continue;
+                }
+                if (ch === '"') {
+                    inDouble = true;
+                    out += ch;
+                    i++;
+                    continue;
+                }
+
+                // Riconosce il token input(
+                if (code.slice(i, i + 5) === 'input') {
+                    const prevChar = i > 0 ? code[i - 1] : '';
+                    if (!/[a-zA-Z0-9_.]/.test(prevChar)) {
+                        let j = i + 5;
+                        while (j < n && (code[j] === ' ' || code[j] === '\t')) j++;
+                        if (code[j] === '(') {
+                            out += '(await __js_input__(';
+                            // Trova la parentesi chiusa corrispondente per chiudere anche la parentesi esterna
+                            let depth = 1;
+                            let k = j + 1;
+                            let s1 = false, s2 = false;
+                            while (k < n && depth > 0) {
+                                const c = code[k];
+                                if (s1) {
+                                    if (c === '\\') { k += 2; continue; }
+                                    if (c === "'") s1 = false;
+                                } else if (s2) {
+                                    if (c === '\\') { k += 2; continue; }
+                                    if (c === '"') s2 = false;
+                                } else {
+                                    if (c === "'") s1 = true;
+                                    else if (c === '"') s2 = true;
+                                    else if (c === '(') depth++;
+                                    else if (c === ')') depth--;
+                                }
+                                k++;
+                            }
+                            out += code.slice(j + 1, k) + ')';
+                            i = k;
+                            continue;
+                        }
+                    }
+                }
+
+                out += ch;
+                i++;
+            }
+
+            // Indenta tutto lo script dentro una coroutine async def __user_main__()
+            // rendendo globali le variabili top-level
+            const indentedBody = out
+                .split('\n')
+                .map(line => '    ' + line)
+                .join('\n');
+
+            return `async def __user_main__():\n${indentedBody}\n\nawait __user_main__()`;
+        }
+
+        /**
+         * Copia il codice Python presente nell'editor negli appunti
+         */
+        function copyCode() {
+            codeEditor.select();
+            document.execCommand('copy');
+            const copyBtn = document.getElementById('copyBtn');
+            const originalText = copyBtn.textContent;
+            copyBtn.textContent = 'Copiato!';
+            setTimeout(() => {
+                copyBtn.textContent = originalText;
+            }, 1500);
+        }
+
+        /**
+         * Converte un link GitHub standard (/blob/) nel corrispettivo URL raw
+         */
+        function toRawGitHubUrl(url) {
+            return url
+                .replace('https://github.com/', 'https://raw.githubusercontent.com/')
+                .replace('/blob/', '/');
+        }
+
+        /**
+         * Scarica il file Python dall'URL inserito nella barra superiore
+         */
+        async function loadFromUrl() {
+            const inputUrl = document.getElementById('urlInput').value.trim();
+            if (!inputUrl) return;
+
+            const rawUrl = toRawGitHubUrl(inputUrl);
+            statusEl.textContent = 'Scaricamento...';
+            statusEl.className = 'text-xs font-medium text-amber-400';
+
+            try {
+                const response = await fetch(rawUrl);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status} - Impossibile recuperare il file`);
+                }
+                const code = await response.text();
+                codeEditor.value = code;
+                statusEl.textContent = 'Script caricato';
+                statusEl.className = 'text-xs font-medium text-emerald-400';
+            } catch (err) {
+                statusEl.textContent = 'Errore caricamento';
+                statusEl.className = 'text-xs font-medium text-red-400';
+                appendToConsole(`[Errore URL] ${err.message}`, 'stderr');
+            }
+        }
+
+        /**
+         * Aggiorna lo stato visivo dei pulsanti Esegui
+         */
+        function setRunButtonState(isReady, label, isRunning = false) {
+            runBtn.disabled = !isReady;
+            runFixBtn.disabled = !isReady;
+            runBtnText.textContent = label;
+            if (isRunning || !isReady) {
+                runSpinner.classList.remove('hidden');
+            } else {
+                runSpinner.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Script Python di monkey-patching realtime per abilitare chiamate HTTPS/HTTP
+         * su Pyodide (risolve errori socket/SSL di urllib/requests e blocchi CORS)
+         */
+        const PYTHON_HTTPS_PATCH = `
+import io
+import sys
+import urllib.parse
+import urllib.request
+from pyodide.http import open_url
+
+def _smart_open_url(url):
+    url_str = url.full_url if hasattr(url, 'full_url') else str(url)
+    if not url_str.startswith(('http://', 'https://')):
+        return None
+    try:
+        return open_url(url_str)
+    except Exception as first_err:
+        print(f"[Fix HTTPS] Riprovo via proxy CORS per: {url_str}")
+        encoded = urllib.parse.quote(url_str, safe='')
+        proxies = [
+            f"https://corsproxy.io/?{encoded}",
+            f"https://api.allorigins.win/raw?url={encoded}"
+        ]
+        last_err = first_err
+        for proxy_url in proxies:
+            try:
+                return open_url(proxy_url)
+            except Exception as e:
+                last_err = e
+        raise RuntimeError(f"Impossibile raggiungere {url_str} anche via proxy CORS: {last_err}")
+
+class _PyodideHTTPResponse(io.BytesIO):
+    def __init__(self, text_data, url=""):
+        super().__init__(text_data.encode('utf-8'))
+        self.url = url
+        self.status = 200
+        self.code = 200
+        self.headers = {'Content-Type': 'text/plain; charset=utf-8'}
+    def getcode(self):
+        return 200
+    def geturl(self):
+        return self.url
+    def info(self):
+        return self.headers
+
+# Salva una sola volta l'originale per evitare ricorsioni infinite al secondo avvio
+if not hasattr(urllib.request, '_true_orig_urlopen'):
+    urllib.request._true_orig_urlopen = urllib.request.urlopen
+
+def _patched_urlopen(url, *args, **kwargs):
+    res = _smart_open_url(url)
+    if res is not None:
+        url_str = url.full_url if hasattr(url, 'full_url') else str(url)
+        return _PyodideHTTPResponse(res.getvalue(), url_str)
+    return urllib.request._true_orig_urlopen(url, *args, **kwargs)
+
+urllib.request.urlopen = _patched_urlopen
+
+# Patch dinamico per requests e pandas se presenti
+if 'requests' in sys.modules:
+    import requests
+    class _FakeRequestsResponse:
+        def __init__(self, text_data, url):
+            self.text = text_data
+            self.content = text_data.encode('utf-8')
+            self.status_code = 200
+            self.ok = True
+            self.url = url
+            self.headers = {}
+        def raise_for_status(self):
+            pass
+        def json(self):
+            import json
+            return json.loads(self.text)
+
+    def _patched_requests_get(url, *args, **kwargs):
+        res = _smart_open_url(url)
+        return _FakeRequestsResponse(res.getvalue(), str(url))
+
+    requests.get = _patched_requests_get
+    requests.Session.get = lambda self, url, *a, **kw: _patched_requests_get(url, *a, **kw)
+
+if 'pandas' in sys.modules:
+    import pandas as pd
+    if not hasattr(pd, '_true_orig_read_csv'):
+        pd._true_orig_read_csv = pd.read_csv
+    def _patched_read_csv(filepath_or_buffer, *args, **kwargs):
+        if isinstance(filepath_or_buffer, str) and filepath_or_buffer.startswith(('http://', 'https://')):
+            res = _smart_open_url(filepath_or_buffer)
+            return pd._true_orig_read_csv(io.StringIO(res.getvalue()), *args, **kwargs)
+        return pd._true_orig_read_csv(filepath_or_buffer, *args, **kwargs)
+    pd.read_csv = _patched_read_csv
+
+    if not hasattr(pd, '_true_orig_read_json'):
+        pd._true_orig_read_json = pd.read_json
+    def _patched_read_json(path_or_buf, *args, **kwargs):
+        if isinstance(path_or_buf, str) and path_or_buf.startswith(('http://', 'https://')):
+            res = _smart_open_url(path_or_buf)
+            return pd._true_orig_read_json(io.StringIO(res.getvalue()), *args, **kwargs)
+        return pd._true_orig_read_json(path_or_buf, *args, **kwargs)
+    pd.read_json = _patched_read_json
+`;
+
+        /**
+         * Ripristina le funzioni originali di urllib/pandas qualora si esegua in modalità normale dopo Fix HTTPS
+         */
+        const PYTHON_RESTORE_NET = `
+import sys
+import urllib.request
+if hasattr(urllib.request, '_true_orig_urlopen'):
+    urllib.request.urlopen = urllib.request._true_orig_urlopen
+if 'pandas' in sys.modules:
+    import pandas as pd
+    if hasattr(pd, '_true_orig_read_csv'):
+        pd.read_csv = pd._true_orig_read_csv
+    if hasattr(pd, '_true_orig_read_json'):
+        pd.read_json = pd._true_orig_read_json
+`;
+
+        /**
+         * Inizializza l'ambiente Pyodide all'avvio della pagina
+         */
+        async function init() {
+            // Controlla eventuali parametri URL (es. modalità embed stile Trinket, script personalizzato, autorun)
+            const urlParams = new URLSearchParams(window.location.search);
+            const customScript = urlParams.get('script');
+            const isEmbed = urlParams.get('embed') === '1';
+            const viewMode = urlParams.get('view') || 'both';
+            const autoRun = urlParams.get('autorun') === '1';
+            const fixHttpsParam = urlParams.get('fixhttps') === '1';
+            const hideBar = urlParams.get('hidebar') === '1';
+
+            if (customScript) {
+                document.getElementById('urlInput').value = customScript;
+            }
+
+            // Se aperto dentro un iframe (?embed=1), nasconde la sezione generatore iframe
+            if (isEmbed) {
+                const embedSection = document.getElementById('embedSection');
+                if (embedSection) embedSection.classList.add('hidden');
+            }
+
+            // Nasconde la barra URL superiore se richiesto (?hidebar=1)
+            if (hideBar) {
+                const urlInputEl = document.getElementById('urlInput');
+                if (urlInputEl && urlInputEl.parentElement) {
+                    urlInputEl.parentElement.classList.add('hidden');
+                }
+            }
+
+            // Gestisce le modalità di vista stile Trinket (?view=output | ?view=code)
+            const mainWorkspace = document.getElementById('mainWorkspace');
+            const editorPanel = document.getElementById('editorPanel');
+            const consolePanel = document.getElementById('consolePanel');
+
+            if (viewMode === 'output' && editorPanel && mainWorkspace) {
+                editorPanel.classList.add('hidden');
+                mainWorkspace.classList.remove('lg:grid-cols-2');
+                mainWorkspace.classList.add('grid-cols-1');
+            } else if (viewMode === 'code' && consolePanel && mainWorkspace) {
+                consolePanel.classList.add('hidden');
+                mainWorkspace.classList.remove('lg:grid-cols-2');
+                mainWorkspace.classList.add('grid-cols-1');
+            }
+
+            // Avvia subito il caricamento dello script predefinito (o personalizzato da URL) in parallelo
+            const loadPromise = loadFromUrl();
+
+            try {
+                pyodide = await loadPyodide({
+                    stdout: (text) => appendToConsole(text, 'stdout'),
+                    stderr: (text) => appendToConsole(text, 'stderr')
+                });
+
+                // Precarica micropip per la gestione di eventuali pacchetti pure-Python
+                await pyodide.loadPackage('micropip');
+
+                // Registra la funzione bridge JavaScript per gestire input() asincrono nella console
+                pyodide.globals.set('__js_input__', async (prompt = '') => {
+                    return await requestUserInput(String(prompt ?? ''));
+                });
+
+                pyodideStatusEl.textContent = 'Runtime: Pyodide v0.26.4 Pronto';
+                pyodideStatusEl.className = 'text-xs text-emerald-400 font-mono';
+                setRunButtonState(true, '▶ Esegui Codice', false);
+                appendToConsole('Ambiente Python (WebAssembly) inizializzato e pronto.', 'system');
+
+                // Se impostato autorun=1 nell'iframe, avvia lo script non appena caricato
+                if (autoRun) {
+                    await loadPromise;
+                    runCode(fixHttpsParam);
+                }
+            } catch (err) {
+                pyodideStatusEl.textContent = 'Runtime: Errore';
+                pyodideStatusEl.className = 'text-xs text-red-400 font-mono';
+                setRunButtonState(false, 'Errore Pyodide', false);
+                runSpinner.classList.add('hidden');
+                appendToConsole('Errore critico durante il caricamento di Pyodide: ' + err.message, 'stderr');
+            }
+        }
+
+        /**
+         * Analizza le dipendenze ed esegue il codice presente nell'editor
+         * @param {boolean} useHttpsFix - Se true, inietta il patch realtime per chiamate HTTPS/CORS
+         */
+        async function runCode(useHttpsFix = false) {
+            if (!pyodide) return;
+            const code = codeEditor.value;
+            if (!code.trim()) {
+                appendToConsole('Nessun codice da eseguire nell\'editor.', 'system');
+                return;
+            }
+
+            setRunButtonState(false, 'Esecuzione in corso...', true);
+            appendToConsole(
+                useHttpsFix 
+                    ? '--- Avvio esecuzione script (Modalità Fix HTTPS/CORS attiva) ---' 
+                    : '--- Avvio esecuzione script ---', 
+                'system'
+            );
+
+            try {
+                // Rileva ed installa automaticamente i pacchetti importati supportati da Pyodide
+                await pyodide.loadPackagesFromImports(code, {
+                    messageCallback: (msg) => appendToConsole(`[Pacchetti] ${msg}`, 'system'),
+                    errorCallback: (err) => appendToConsole(`[Avviso Pacchetti] ${err}`, 'stderr')
+                });
+
+                // Se richiesta la modalità Fix HTTPS, carica le librerie di rete rilevate ed applica il monkey-patch
+                if (useHttpsFix) {
+                    if (/\brequests\b/.test(code)) {
+                        try { await pyodide.loadPackage('requests'); } catch (_) {}
+                    }
+                    if (/\bpandas\b/.test(code)) {
+                        try { await pyodide.loadPackage('pandas'); } catch (_) {}
+                    }
+                    await pyodide.runPythonAsync(PYTHON_HTTPS_PATCH);
+                } else {
+                    await pyodide.runPythonAsync(PYTHON_RESTORE_NET);
+                }
+
+                // Prepara il codice gestendo eventuali chiamate interattive a input()
+                const preparedCode = transformCodeForAsyncInput(code);
+                if (preparedCode !== code) {
+                    appendToConsole('[Input Interattivo] Rilevato input(): usa la barra in basso nella console per rispondere.', 'system');
+                }
+
+                // Esegue il codice Python in modo asincrono
+                await pyodide.runPythonAsync(preparedCode);
+                appendToConsole('--- Esecuzione completata con successo ---', 'system');
+            } catch (err) {
+                appendToConsole(err.toString(), 'stderr');
+                appendToConsole('--- Esecuzione terminata con errori ---', 'system');
+            } finally {
+                // Nasconde eventuale barra input rimasta aperta in caso di errore/interruzione
+                const inputBar = document.getElementById('consoleInputBar');
+                if (inputBar) inputBar.classList.add('hidden');
+                pendingStdinResolver = null;
+                setRunButtonState(true, '▶ Esegui Codice', false);
+            }
+        }
+
+        // Supporto tasto Tab nell'editor per indentazione a 4 spazi
+        codeEditor.addEventListener('keydown', function(e) {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                const start = this.selectionStart;
+                const end = this.selectionEnd;
+                this.value = this.value.substring(0, start) + '    ' + this.value.substring(end);
+                this.selectionStart = this.selectionEnd = start + 4;
+            }
+        });
+
+        // Avvio automatico al caricamento del DOM
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
