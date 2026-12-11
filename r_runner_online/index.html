@@ -599,7 +599,11 @@ if (requireNamespace("igraph", quietly = TRUE)) {
       <ul class="gh-list" id="ghFileList"></ul>
       <div class="modal-footer">
         <span id="ghModalStatus">Seleziona una cartella o uno script .R</span>
-        <button type="button" id="ghUploadHintBtn" title="Apre la cartella corrente su GitHub per caricare nuovi file nel repository">Carica nuovi file su GitHub ↗</button>
+        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+          <input type="file" id="localFileInput" accept=".R,.r,.Rmd,.rmd,.txt,text/plain" style="display:none;" />
+          <button type="button" id="openLocalFileBtn" title="Carica uno script .R o di testo direttamente dal tuo computer">💻 Apri un file locale</button>
+          <button type="button" id="ghUploadHintBtn" title="Apre la cartella corrente su GitHub per caricare nuovi file nel repository">Carica nuovi file su GitHub ↗</button>
+        </div>
       </div>
     </div>
   </div>
@@ -648,6 +652,8 @@ if (requireNamespace("igraph", quietly = TRUE)) {
     const ghFileList = document.getElementById("ghFileList");
     const ghModalStatus = document.getElementById("ghModalStatus");
     const ghUploadHintBtn = document.getElementById("ghUploadHintBtn");
+    const openLocalFileBtn = document.getElementById("openLocalFileBtn");
+    const localFileInput = document.getElementById("localFileInput");
 
     let currentGhPath = "r_runner_online";
     let webR = null;
@@ -1163,6 +1169,28 @@ if (requireNamespace("igraph", quietly = TRUE)) {
     });
 
     ghRefreshBtn.addEventListener("click", () => loadGithubDirectory(""));
+
+    openLocalFileBtn.addEventListener("click", () => {
+      localFileInput.value = "";
+      localFileInput.click();
+    });
+
+    localFileInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        editor.value = String(ev.target.result || "");
+        sourceStatus.textContent = `File locale: ${file.name}`;
+        githubModal.classList.remove("open");
+        appendLog(`[Origine] File locale "${file.name}" caricato nell'editor. Premi Esegui per lanciarlo.`, "ok");
+      };
+      reader.onerror = () => {
+        ghModalStatus.textContent = `Errore durante la lettura del file "${file.name}".`;
+      };
+      reader.readAsText(file, "UTF-8");
+    });
 
     ghUploadHintBtn.addEventListener("click", () => {
       const repo = ghRepoInput.value.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\/+$/, "");
