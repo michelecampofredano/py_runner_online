@@ -226,8 +226,22 @@ print(f"\nPopolazione media: {media} mila abitanti")
                 class="flex-1 w-full bg-vscode-console text-neutral-300 font-mono text-xs sm:text-sm leading-relaxed p-3.5 overflow-auto whitespace-pre-wrap break-words select-text m-0"
             ></pre>
             <!-- Riquadro grafico matplotlib (appare automaticamente se lo script genera plot) -->
-            <div id="plotBox" class="hidden bg-white border-t border-vscode-border p-2 max-h-[55%] overflow-auto flex flex-col items-center justify-center shrink-0">
-                <img id="plotImage" alt="Grafico Matplotlib" class="max-w-full h-auto rounded shadow-sm" />
+            <div id="plotBox" class="hidden bg-white border-t border-vscode-border max-h-[60%] flex-col shrink-0 overflow-hidden">
+                <div class="w-full flex items-center justify-between px-3 py-1.5 bg-neutral-100 border-b border-neutral-300 text-xs text-neutral-700 shrink-0">
+                    <span class="font-semibold">Grafico generato (Matplotlib)</span>
+                    <button
+                        id="closePlotBtn"
+                        type="button"
+                        onclick="closePlotBox()"
+                        class="bg-neutral-200 hover:bg-red-100 hover:text-red-700 hover:border-red-300 text-neutral-800 border border-neutral-300 font-semibold px-2.5 py-1 rounded transition-colors cursor-pointer"
+                        title="Chiudi il riquadro grafico mantenendo la cronologia della console"
+                    >
+                        ✕ Chiudi grafico
+                    </button>
+                </div>
+                <div class="w-full flex-1 overflow-auto p-2 flex items-start justify-center bg-white">
+                    <img id="plotImage" alt="Grafico Matplotlib" class="max-w-full h-auto rounded shadow-sm" />
+                </div>
             </div>
             <!-- Barra di input interattivo per la funzione input() di Python -->
             <div id="consoleInputBar" class="hidden bg-[#181818] border-t border-amber-500/50 px-3 py-2 flex items-center gap-2 shrink-0">
@@ -456,24 +470,35 @@ print(f"\nPopolazione media: {media} mila abitanti")
         }
 
         /**
-         * Aggiunge una riga formattata alla console HTML preservando tutta la cronologia
+         * Aggiunge una riga formattata alla console HTML
+         * @param {string} text - Testo da stampare
+         * @param {'stdout' | 'stderr' | 'system' | 'success'} type - Tipologia del messaggio
          */
         function appendToConsole(text, type = 'stdout') {
             if (!consoleEl) return;
-            const cleaned = String(text ?? '').replace(/\r?\n$/, '');
             const span = document.createElement('span');
             if (type === 'stderr') {
                 span.className = 'text-[#f48771]';
             } else if (type === 'system') {
-                span.className = 'text-sky-400';
+                span.className = 'text-neutral-400 italic';
             } else if (type === 'success') {
                 span.className = 'text-emerald-400';
             } else {
                 span.className = 'text-neutral-200';
             }
-            span.textContent = cleaned + '\n';
+            span.textContent = text + '\n';
             consoleEl.appendChild(span);
             consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        /**
+         * Chiude manualmente il riquadro del grafico senza cancellare la console
+         */
+        function closePlotBox() {
+            if (plotBox) {
+                plotBox.classList.add('hidden');
+                plotBox.classList.remove('flex');
+            }
         }
 
         /**
@@ -481,7 +506,7 @@ print(f"\nPopolazione media: {media} mila abitanti")
          */
         function clearConsole() {
             if (consoleEl) consoleEl.innerHTML = '';
-            if (plotBox) plotBox.classList.add('hidden');
+            closePlotBox();
             if (plotImage) plotImage.src = '';
         }
 
@@ -1008,6 +1033,7 @@ _b64_plot
                 if (imgBase64 && imgBase64.length > 0) {
                     plotImage.src = 'data:image/png;base64,' + imgBase64;
                     plotBox.classList.remove('hidden');
+                    plotBox.classList.add('flex');
                 }
 
                 if (!isPartial) {
