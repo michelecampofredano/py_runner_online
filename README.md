@@ -7,31 +7,37 @@ Un esecutore universale di codice **Python 3.12** interamente client-side, basat
 
 ## ✨ Funzionalità principali
 
-* **Esecuzione Python 100% nel browser:** Utilizza Pyodide v0.26.4 per eseguire script Python direttamente lato client, senza costi di server o configurazioni complesse.
+- **Esecuzione Python 100% nel browser:** Utilizza Pyodide v0.26.4 per eseguire script Python direttamente lato client, senza costi di server o configurazioni complesse.
 
-* **Caricamento diretto da GitHub:** Inserisci qualsiasi link a un file `.py` su GitHub (sia in formato `/blob/` che `raw.githubusercontent.com`): il runner lo converte automaticamente e lo carica nell'editor pronto per l'esecuzione.
+- **Esecuzione completa o parziale (`▶ Esegui riga / selezione`):** Esegui l'intero script (`Ctrl+Invio`) oppure solo il testo selezionato col mouse o la riga corrente (`Ctrl+Shift+Invio`), mantenendo la sessione attiva.
 
-* **Installazione automatica dei pacchetti:** Rileva gli `import` presenti nello script (es. `pandas`, `numpy`, `matplotlib`, `requests`) e carica automaticamente le librerie compatibili prima dell'avvio.
+- **Caricamento diretto da GitHub, esplora repository e file locali:** Inserisci qualsiasi link a un file `.py` su GitHub (sia in formato `/blob/` che `raw.githubusercontent.com`), naviga graficamente tra le cartelle di un repository tramite **📂 Sfoglia GitHub** oppure apri uno script direttamente dal tuo computer (**💻 Apri un file locale**).
 
-* **Modalità `⚡ Fix HTTPS`:** Risolve in tempo reale gli errori di rete/SSL/CORS tipici degli ambienti WebAssembly, intercettando le chiamate HTTP/HTTPS (`urllib`, `requests`, `pandas.read_csv`, `pandas.read_json`) e utilizzando automaticamente fallback proxy CORS quando necessario.
+- **Installazione automatica e manuale dei pacchetti:** Rileva gli `import` presenti nello script (es. `pandas`, `numpy`, `matplotlib`, `requests`) e consente anche di installare manualmente pacchetti Pyodide o PyPI (es. `igraph`, `pillow`) dalla barra in alto.
 
-* **Supporto nativo a `input()` interattivo:** Converte al volo le chiamate sincrone `input(...)` in richieste asincrone, mostrando una barra interattiva direttamente nella console per inserire dati da tastiera senza bloccare il browser.
+- **Supporto grafici `Matplotlib` & Cronologia Console:** Renderizza automaticamente i grafici generati in un riquadro dedicato con pulsante **✕ Chiudi grafico** e conserva l'intera cronologia dei comandi finché non clicchi su **Pulisci Console**.
 
-* **Generatore di `<iframe>` embeddabile (stile Trinket):** Permette di incorporare facilmente qualsiasi script Python in blog, siti web, piattaforme e-learning o documentazione.
+- **Modalità `⚡ Fix HTTPS`:** Risolve in tempo reale gli errori di rete/SSL/CORS tipici degli ambienti WebAssembly, intercettando le chiamate HTTP/HTTPS (`urllib`, `requests`, `pandas.read_csv`, `pandas.read_json`) e utilizzando automaticamente fallback proxy CORS quando necessario.
+
+- **Supporto nativo a `input()` interattivo:** Converte al volo le chiamate sincrone `input(...)` in richieste asincrone, mostrando una barra interattiva direttamente nella console per inserire dati da tastiera senza bloccare il browser.
+
+- **Generatore di `<iframe>` embeddabile (stile Trinket):** Permette di incorporare facilmente qualsiasi script Python in blog, siti web, piattaforme e-learning o documentazione.
 
 ## 🚀 Come usare l'applicazione
 
 1. Apri la web app all'indirizzo: [**https://michelecampofredano.github.io/py_runner_online/**](https://michelecampofredano.github.io/py_runner_online/)
 
-2. Nella barra in alto, incolla l'URL di un file Python su GitHub e clicca su **Carica Script** (oppure scrivi/modifica direttamente il codice nell'editor a sinistra).
+2. Nella barra **Script online**, incolla l'URL di un file Python su GitHub e clicca su **Carica da URL**, oppure usa **📂 Sfoglia GitHub** per navigare nel repository o aprire un file locale dal PC.
 
 3. Scegli la modalità di esecuzione:
 
-   * **`▶ Esegui Codice`**: avvia lo script nell'ambiente Python standard.
+- **`▶ Esegui Codice` (`Ctrl+Invio`)**: avvia l'intero script nell'ambiente Python standard.
 
-   * **`⚡ Fix HTTPS`**: avvia lo script attivando il bridge di rete per scaricare file CSV/JSON/API esterni senza blocchi CORS.
+- **`▶ Esegui riga / selezione` (`Ctrl+Shift+Invio`)**: esegue solo la selezione evidenziata o la riga corrente avanzando il cursore.
 
-4. Visualizza l'output (e rispondi a eventuali richieste `input()`) nel pannello **Console Output** a destra.
+- **`⚡ Fix HTTPS`**: avvia lo script attivando il bridge di rete per scaricare file CSV/JSON/API esterni senza blocchi CORS.
+
+4. Visualizza l'output, i grafici e rispondi a eventuali richieste `input()` nel pannello **Console Output & Grafici** a destra.
 
 ## 🧩 Come incorporare (Embed) uno script sul tuo sito web
 
