@@ -6,8 +6,6 @@ library(igraph)
 
  
 
- 
-
 # 2. Caricamento dei dati
 
 dati_testo <- "
