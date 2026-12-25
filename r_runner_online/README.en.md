@@ -1,3 +1,8 @@
+<a href="https://github.com/michelecampofredano/py_runner_online/blob/main/r_runner_online/README.md">
+  <img src="https://img.shields.io/badge/LANG-IT-87CEEB" alt="Leggi in Italiano">
+</a>
+
+
 # R Runner Online (webR)
 
 An interactive environment to run **R** code directly in the browser using **webR (WebAssembly)**, with no dedicated backend server required. It allows you to run scripts, install CRAN/webR packages (such as `igraph`), and view both text output and plots rendered on a `<canvas>`.
