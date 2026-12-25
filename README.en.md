@@ -7,7 +7,7 @@
 A universal **Python 3.12** code runner running 100% client-side on **Pyodide (WebAssembly)**, hostable for free on **GitHub Pages** with no backend server. I built it after the shutdown of the irreplaceable Trinket.
 
 ▶️ **Try it online now:** <https://michelecampofredano.github.io/py_runner_online/> <br>
-&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;**basic version:** <https://michelecampofredano.github.io/py_runner_online/basicVersion.html>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;**basic version:** <https://michelecampofredano.github.io/py_runner_online/basicVersion.html>
 
 ## ✨ Key Features
 
