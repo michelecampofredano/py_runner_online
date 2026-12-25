@@ -1,3 +1,7 @@
+<a href="https://github.com/michelecampofredano/py_runner_online/README.en.md">
+  <img src="https://img.shields.io/badge/LANG-EN-orange" alt="Read in English">
+</a>
+
 # 🐍 Universal Python Runner Online (Pyodide)
 
 Un esecutore universale di codice **Python 3.12** interamente client-side, basato su **Pyodide (WebAssembly)** e ospitabile gratuitamente su **GitHub Pages** senza alcun server backend. Ho deciso di crearlo dopo la chiusura dell'insostituibile Trinket.
