@@ -1,4 +1,4 @@
-<a href="https://github.com/michelecampofredano/py_runner_online/README.en.md">
+<a href="https://github.com/michelecampofredano/py_runner_online/blob/main/README.en.md">
   <img src="https://img.shields.io/badge/LANG-EN-orange" alt="Read in English">
 </a>
 
